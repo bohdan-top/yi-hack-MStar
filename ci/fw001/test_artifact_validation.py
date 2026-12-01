@@ -84,10 +84,22 @@ class ValidationTests(unittest.TestCase):
         trees['sys_y203c']['usr/share/libc.so.6']=trees['sys_y203c'].pop('lib/libc.so.6')
         self.assertFalse(v.abi(trees)['passed'])
         trees['sys_y203c']['lib/libc.so.6']=trees['sys_y203c'].pop('usr/share/libc.so.6')
+        # The boot path chooses /lib before /home/lib, then the defaults.
+        trees['sys_y203c']['usr/lib/libc.so.6']=trees['sys_y203c'].pop('lib/libc.so.6')
         trees['home_y203c']['lib/libc.so.6']=entry(elf_fixture(provided=b'GLIBC_2.34'))
         self.assertFalse(v.abi(trees)['passed'])
         del trees['home_y203c']['lib/libc.so.6']
         self.assertTrue(v.abi(trees)['passed'])
+
+    def test_boot_library_resolves_from_the_vendor_module_directory(self):
+        trees=fixture_trees()
+        trees['home_y203c']['yi-hack/bin/test']=entry(elf_fixture(
+            kind=2, interpreter=v.LOADER, needed=('libvendor.so',)))
+        trees['home_y203c']['ms/libvendor.so']=entry(elf_fixture(soname='libvendor.so'))
+        result=v.abi(trees)
+        self.assertTrue(result['passed'])
+        self.assertEqual(next(iter(result['programs'][0]['selected_providers'].values())),
+                         '/home/ms/libvendor.so')
 
     def test_wrong_flags_and_interpreter_rejected(self):
         for flags in (0x4000400,0x5000200,0x5000000,0x5000600,0x5800400):
@@ -101,6 +113,12 @@ class ValidationTests(unittest.TestCase):
         trees=fixture_trees()
         trees['home_y203c']['yi-hack/bin/test']=entry(elf_fixture(required=b'GLIBC_2.4',kind=2,interpreter='/tmp/ld-linux-armhf.so.3'))
         self.assertFalse(v.abi(trees)['passed'])
+
+    def test_interpreter_accepts_nul_padding_but_rejects_trailing_data(self):
+        self.assertEqual(v.elf(elf_fixture(interpreter=v.LOADER+'\0\0\0'))['interpreter'], v.LOADER)
+        for path in ('\0', v.LOADER+'\0trailing'):
+            with self.assertRaisesRegex(ValueError, 'Invalid interpreter'):
+                v.elf(elf_fixture(interpreter=path))
 
     def test_loader_paths_symlinks_and_transitive_dependencies(self):
         self.assertFalse(v.abi(fixture_trees(runpath='/tmp/sd/yi-hack/lib'))['passed'])

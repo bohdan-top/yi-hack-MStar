@@ -63,3 +63,20 @@ recipe first, verify its pinned identity, then derive with that file offline.
 The approved derivation adds only the symlink to the already verified packer;
 no package or executable byte is added. See the execution report for both image
 identities, archive digests and the explicit owner approval of the derived lock.
+
+## Web asset tools
+
+`Dockerfile.www` derives from the approved path-fix image. The pinned upstream
+`src/www/compile.www` invokes `yui-compressor` for JavaScript/CSS and `xmllint`
+for HTML. Both are now checked before the offline compiler starts. The full
+Debian package delta, including the headless Java runtime, is in
+`packages-www.lock.json`.
+
+Use the retained signed indexes and the exact packages from that lock. Mount
+the acquisition directory as `/prepare` in the verified parent with networking
+disabled and run `verify-debs.py --lock-name packages-www.lock.json`. Give
+`Dockerfile.www` a context containing only `debs/` and the verified `hashes.txt`
+for those archives. Use the same offline build command above and verify the
+saved archive and its parent layers after reloading. The existing path-fix
+image remains the parent. The derived image and its new input lock require
+explicit approval before use with private inputs.

@@ -1,0 +1,10 @@
+FROM sha256:05a7092f12531a7ed9b349313db26deb29b2e9af9a43b28e16de9b55063a3119
+COPY debs /opt/fw001/www-tools/debs
+COPY hashes.txt /opt/fw001/www-tools/hashes.txt
+RUN cd /opt/fw001/www-tools && sha256sum -c hashes.txt \
+    && apt-get --yes --no-download --no-install-recommends \
+          -o Dir::Cache::archives=/opt/fw001/www-tools/debs install /opt/fw001/www-tools/debs/*.deb \
+    && test -z "$(dpkg --audit)" \
+    && command -v yui-compressor && command -v xmllint \
+    && dpkg-query -W > /opt/fw001/installed-packages.tsv \
+    && rm -rf /opt/fw001/www-tools/debs /var/lib/apt/lists/* /var/cache/apt/archives/*

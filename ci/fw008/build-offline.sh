@@ -11,7 +11,7 @@ export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
 export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
 export GIT_CONFIG_KEY_1=core.fsmonitor GIT_CONFIG_VALUE_1=false
 export PATH=/work/guards:/opt/yi/arm-linux-gnueabihf-4.8.3-201404/bin:/usr/local/bin:/usr/bin:/bin
-for tool in git python3 tar unzip rsync mkfs.jffs2 7za make patch autoconf automake libtoolize \
+for tool in git python3 tar unzip rsync mkfs.jffs2 7za make patch autoconf automake libtoolize yui-compressor xmllint \
     arm-linux-gnueabihf-gcc arm-linux-gnueabihf-g++ arm-linux-gnueabihf-strip; do
     command -v "$tool" >/dev/null || { echo "Missing builder tool: $tool"; exit 1; }
 done

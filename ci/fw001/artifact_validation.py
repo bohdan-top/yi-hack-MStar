@@ -49,9 +49,10 @@ def elf(data):
     interpreter=None
     if interp:
         raw=data[interp[1]:interp[1]+interp[4]]
-        if not raw.endswith(b'\0') or b'\0' in raw[:-1]:
+        path, terminator, padding = raw.partition(b'\0')
+        if not path or not terminator or any(padding):
             raise ValueError('Invalid interpreter')
-        interpreter=raw[:-1].decode('ascii')
+        interpreter=path.decode('ascii')
     if bool(dynamic)!=bool(segment) or (interp and not segment):
         raise ValueError('Dynamic section/segment mismatch')
     needed=[]; tags={}; provided=set(); required={}
@@ -193,9 +194,9 @@ def difference(left,right):
             rows.append(row)
     return rows
 
-# Installed paths from the pinned system.sh and target multiarch layout.
+# Installed boot search paths from the target init.rc and pinned system.sh.
 # No current working directory, SD card, host paths, or basename-only lookup.
-ENV_DIRS=('/home/lib','/home/yi-hack/lib')
+ENV_DIRS=('/lib','/home/lib','/home/ms','/home/app/locallib','/home/yi-hack/lib')
 DEFAULT_DIRS=('/lib','/usr/lib','/lib/arm-linux-gnueabihf','/usr/lib/arm-linux-gnueabihf')
 LOADER='/lib/ld-linux-armhf.so.3'
 

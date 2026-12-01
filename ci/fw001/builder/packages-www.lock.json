@@ -1,0 +1,217 @@
+{
+  "releases": [
+    {
+      "suite": "bookworm",
+      "inrelease_sha256": "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa",
+      "packages_sha256": "515e692f2c4121c6fcec444ef100cc18f79a991910615f3a88c8b7becfc94d2f"
+    },
+    {
+      "suite": "bookworm-updates",
+      "inrelease_sha256": "d6a31946c9e5e84e51b6d4dab7427e7d33bdd0e6c31fc960d12c96873b232418",
+      "packages_sha256": "80a1f6ee524222c49f230fc5700d00f946d0a47eb5258180106dd03df126e16a"
+    },
+    {
+      "suite": "bookworm-security",
+      "inrelease_sha256": "ee6ab06c2ec6929f8f7d79791d4657573cdfb499ac521ef4c737c9857b409ec4",
+      "packages_sha256": "9e96cd00c82a29473dd0c69effdad02e5582fc34b28995b99eaeaea5790f877c"
+    }
+  ],
+  "packages": [
+    {
+      "package": "ca-certificates-java",
+      "version": "20230710~deb12u1",
+      "architecture": "all",
+      "sha256": "b90651d2079354ba26c950d387278697059b49c1be2b60181a6de546a0a97ef1",
+      "source": "https://deb.debian.org/debian/pool/main/c/ca-certificates-java/ca-certificates-java_20230710~deb12u1_all.deb"
+    },
+    {
+      "package": "default-jre-headless",
+      "version": "2:1.17-74",
+      "architecture": "amd64",
+      "sha256": "bbe9b13d10152caaddaff9cfd74ab702b3b08e8894abafdb9ce5b6ddb7ddf4b6",
+      "source": "https://deb.debian.org/debian/pool/main/j/java-common/default-jre-headless_1.17-74_amd64.deb"
+    },
+    {
+      "package": "fontconfig-config",
+      "version": "2.14.1-4",
+      "architecture": "amd64",
+      "sha256": "281c66e46b95f045a0282a6c7a03b33de0e9a08d016897a759aaf4a04adfddbe",
+      "source": "https://deb.debian.org/debian/pool/main/f/fontconfig/fontconfig-config_2.14.1-4_amd64.deb"
+    },
+    {
+      "package": "fonts-dejavu-core",
+      "version": "2.37-6",
+      "architecture": "all",
+      "sha256": "8892669e51aab4dc56682c8e39d8ddb7d70fad83c369344e1e240bf3ca22bb76",
+      "source": "https://deb.debian.org/debian/pool/main/f/fonts-dejavu/fonts-dejavu-core_2.37-6_all.deb"
+    },
+    {
+      "package": "java-common",
+      "version": "0.74",
+      "architecture": "all",
+      "sha256": "1133db3d800fce107089fbee5d435c67d30deed18978af2635c8e7bc45bfc550",
+      "source": "https://deb.debian.org/debian/pool/main/j/java-common/java-common_0.74_all.deb"
+    },
+    {
+      "package": "java-wrappers",
+      "version": "0.4",
+      "architecture": "all",
+      "sha256": "0de56a5fb5af088a241fcebcd4b7bac1a5d317b2f489874d2e82a33f9f7612fc",
+      "source": "https://deb.debian.org/debian/pool/main/j/java-wrappers/java-wrappers_0.4_all.deb"
+    },
+    {
+      "package": "libasound2-data",
+      "version": "1.2.8-1",
+      "architecture": "all",
+      "sha256": "fe0780d2d3674b2977e0acb0d48b448ad72ba1642564b7dc537f55e839984c2d",
+      "source": "https://deb.debian.org/debian/pool/main/a/alsa-lib/libasound2-data_1.2.8-1_all.deb"
+    },
+    {
+      "package": "libasound2",
+      "version": "1.2.8-1+b1",
+      "architecture": "amd64",
+      "sha256": "44c77b076a7b11ae99712439022d822245b1994c435da564ebd320bb676faf4c",
+      "source": "https://deb.debian.org/debian/pool/main/a/alsa-lib/libasound2_1.2.8-1+b1_amd64.deb"
+    },
+    {
+      "package": "libavahi-client3",
+      "version": "0.8-10+deb12u1",
+      "architecture": "amd64",
+      "sha256": "a99d635f07a49cfbd24de151155c4f815a5adf867855e7ba13ecc3b25ffa52b9",
+      "source": "https://deb.debian.org/debian/pool/main/a/avahi/libavahi-client3_0.8-10+deb12u1_amd64.deb"
+    },
+    {
+      "package": "libavahi-common-data",
+      "version": "0.8-10+deb12u1",
+      "architecture": "amd64",
+      "sha256": "b21e33c3797c834e9a9ce0f1085e6d3f721db496d550505ab2f364d52097fe6f",
+      "source": "https://deb.debian.org/debian/pool/main/a/avahi/libavahi-common-data_0.8-10+deb12u1_amd64.deb"
+    },
+    {
+      "package": "libavahi-common3",
+      "version": "0.8-10+deb12u1",
+      "architecture": "amd64",
+      "sha256": "0c12791afe1be09d8362161244d7a51e82a67a55f3909f4c29ee3dd424c3a5f1",
+      "source": "https://deb.debian.org/debian/pool/main/a/avahi/libavahi-common3_0.8-10+deb12u1_amd64.deb"
+    },
+    {
+      "package": "libcups2",
+      "version": "2.4.2-3+deb12u10",
+      "architecture": "amd64",
+      "sha256": "c130d0122af8811ccfd1f83a4078d550ba6ff39e0a73a6a4c5446ca227db89c4",
+      "source": "https://deb.debian.org/debian-security/pool/updates/main/c/cups/libcups2_2.4.2-3+deb12u10_amd64.deb"
+    },
+    {
+      "package": "libdbus-1-3",
+      "version": "1.14.10-1~deb12u1",
+      "architecture": "amd64",
+      "sha256": "18ee0ce5fab9f7b671e87da1e9fa18660e36e04a3402f24bdb8635e0ba1d35f6",
+      "source": "https://deb.debian.org/debian/pool/main/d/dbus/libdbus-1-3_1.14.10-1~deb12u1_amd64.deb"
+    },
+    {
+      "package": "libfontconfig1",
+      "version": "2.14.1-4",
+      "architecture": "amd64",
+      "sha256": "16ee38d374e064f534116dc442b086ef26f9831f1c0af7e5fb4fe4512e700649",
+      "source": "https://deb.debian.org/debian/pool/main/f/fontconfig/libfontconfig1_2.14.1-4_amd64.deb"
+    },
+    {
+      "package": "libfreetype6",
+      "version": "2.12.1+dfsg-5+deb12u4",
+      "architecture": "amd64",
+      "sha256": "8043e479f73f29992d652e3f9dfe8b17f9780c7ea6330afe379ec5f9f188ac44",
+      "source": "https://deb.debian.org/debian-security/pool/updates/main/f/freetype/libfreetype6_2.12.1+dfsg-5+deb12u4_amd64.deb"
+    },
+    {
+      "package": "libglib2.0-0",
+      "version": "2.74.6-2+deb12u9",
+      "architecture": "amd64",
+      "sha256": "7ff85197685d89e150e342b29a59aab1beee400050ba7da73de81cd999ffee5a",
+      "source": "https://deb.debian.org/debian/pool/main/g/glib2.0/libglib2.0-0_2.74.6-2+deb12u9_amd64.deb"
+    },
+    {
+      "package": "libgraphite2-3",
+      "version": "1.3.14-1+deb12u1",
+      "architecture": "amd64",
+      "sha256": "c19a7f6ba9298db7eef041ae27b08985f2c02009e418063f8bccdb5bc5e858dc",
+      "source": "https://deb.debian.org/debian/pool/main/g/graphite2/libgraphite2-3_1.3.14-1+deb12u1_amd64.deb"
+    },
+    {
+      "package": "libharfbuzz0b",
+      "version": "6.0.0+dfsg-3",
+      "architecture": "amd64",
+      "sha256": "bfce132b7ee67b9c2d2166075b1936a25c8cc6866b6a049f99b8e94baa916e71",
+      "source": "https://deb.debian.org/debian/pool/main/h/harfbuzz/libharfbuzz0b_6.0.0+dfsg-3_amd64.deb"
+    },
+    {
+      "package": "libjargs-java",
+      "version": "1.0.0-5",
+      "architecture": "all",
+      "sha256": "df400e4f70f134abee454559213911957378c44299c3adb2271f6d4c96025873",
+      "source": "https://deb.debian.org/debian/pool/main/j/jargs/libjargs-java_1.0.0-5_all.deb"
+    },
+    {
+      "package": "libjpeg62-turbo",
+      "version": "1:2.1.5-2",
+      "architecture": "amd64",
+      "sha256": "95ec30140789a342add8f8371ed018924de51b539056522b66f207b25cba9cad",
+      "source": "https://deb.debian.org/debian/pool/main/libj/libjpeg-turbo/libjpeg62-turbo_2.1.5-2_amd64.deb"
+    },
+    {
+      "package": "liblcms2-2",
+      "version": "2.14-2+deb12u1",
+      "architecture": "amd64",
+      "sha256": "333efe13d165b8a98194d95e72fd10b502ebbee4dc2eb43fc2ab83e2b53e5f17",
+      "source": "https://deb.debian.org/debian-security/pool/updates/main/l/lcms2/liblcms2-2_2.14-2+deb12u1_amd64.deb"
+    },
+    {
+      "package": "libnspr4",
+      "version": "2:4.35-1",
+      "architecture": "amd64",
+      "sha256": "6cca09767e94e4b5d2888ef31ad797bd3e7cec27fbbe98b49b10d4884746ce77",
+      "source": "https://deb.debian.org/debian/pool/main/n/nspr/libnspr4_4.35-1_amd64.deb"
+    },
+    {
+      "package": "libnss3",
+      "version": "2:3.87.1-1+deb12u4",
+      "architecture": "amd64",
+      "sha256": "666bce4768414a6a79d2dacb1549f922cedb1facd373790a477e12739878284e",
+      "source": "https://deb.debian.org/debian-security/pool/updates/main/n/nss/libnss3_3.87.1-1+deb12u4_amd64.deb"
+    },
+    {
+      "package": "libpcsclite1",
+      "version": "1.9.9-2",
+      "architecture": "amd64",
+      "sha256": "d1bb373fad074443b83e96ed31800d5a12964daf820c1daeb701867da089a728",
+      "source": "https://deb.debian.org/debian/pool/main/p/pcsc-lite/libpcsclite1_1.9.9-2_amd64.deb"
+    },
+    {
+      "package": "libpng16-16",
+      "version": "1.6.39-2+deb12u6",
+      "architecture": "amd64",
+      "sha256": "940b91d40d51c825de7f7aa133aecff1ffa25a91f12cb6aa6926c9ad55cd640c",
+      "source": "https://deb.debian.org/debian-security/pool/updates/main/libp/libpng1.6/libpng16-16_1.6.39-2+deb12u6_amd64.deb"
+    },
+    {
+      "package": "libxml2-utils",
+      "version": "2.9.14+dfsg-1.3~deb12u6",
+      "architecture": "amd64",
+      "sha256": "84a26b289dd6075b8334f252bc445023dc64102e557645284fdbc1bebed21a1a",
+      "source": "https://deb.debian.org/debian/pool/main/libx/libxml2/libxml2-utils_2.9.14+dfsg-1.3~deb12u6_amd64.deb"
+    },
+    {
+      "package": "openjdk-17-jre-headless",
+      "version": "17.0.21.1+2-1~deb12u1",
+      "architecture": "amd64",
+      "sha256": "6bbc6940ce68e1faaefd6bb3495cfe018a96bde54e069697131b9b459b822293",
+      "source": "https://deb.debian.org/debian-security/pool/updates/main/o/openjdk-17/openjdk-17-jre-headless_17.0.21.1+2-1~deb12u1_amd64.deb"
+    },
+    {
+      "package": "yui-compressor",
+      "version": "2.4.8-3",
+      "architecture": "all",
+      "sha256": "5518792c5bda76d77331efc03a3acdc24a7384ea65c17bd83ce47d73295e8d51",
+      "source": "https://deb.debian.org/debian/pool/main/y/yui-compressor/yui-compressor_2.4.8-3_all.deb"
+    }
+  ]
+}
