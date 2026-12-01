@@ -6,10 +6,19 @@ Baseline evidence: PR #3 head `57dd25db9a208440023ee6bf2422d41e54eacf03`, [execu
 ## Scope and guardrails
 
 - Retain the approved source, builder/input lock, official reference digest, offline isolation, verified cache, private output handling, 6 CPU / 8 GiB limits and serial compilation guard. Use the existing alternate-disk configuration; do not move user data, clear caches, or publish private files.
-- Keep prior artifacts and reports immutable. Do not mix old outputs with a new approved entrypoint or count a diagnostic run as acceptance. New entrypoint approval is mandatory before a private run.
+- Keep prior artifacts and reports immutable. Do not mix old outputs with a new reviewed entrypoint or count a diagnostic run as acceptance. Apply the standing execution authorization below; exact revision verification and independent review remain mandatory before private execution.
 - Diagnose retained artifacts first; compile individual affected modules only when necessary in an approved isolated disposable workspace. Diagnostic outputs are not full firmware candidates.
 - Do not change the pinned firmware source or approved inputs silently. If an upstream source/build patch is needed, version and review it explicitly, update provenance and obtain the required approvals; never bypass the source verification gate.
 - No arbitrary ELF normalization, path allowlisting, chmod recursion, waivers, or silent weakening of acceptance criteria. No flash, merge, or release approval.
+
+## Standing owner authorization (2026-12-01)
+
+The owner authorizes autonomous FW-001 build-runner remediation and execution on this branch, including the reviewed entrypoint `42e441212e8d18bb47d85a9cb8a7f161665be393` and subsequent in-scope revisions. No separate owner confirmation is needed for each new entrypoint SHA. This supersedes prior per-revision owner-confirmation requirements, not the technical verification or review gates.
+
+- Investigate, fix, test, independently review, commit, and execute in-scope host/build-runner changes. Before exposing private inputs, review the exact clean executable revision and pass the required offline/host checks; supply that full SHA to the unchanged `-ApprovedEntrypoint` parameter and record the revision and review evidence. If executable code changes after review, repeat the review and tests, not the owner confirmation.
+- Keep the approved source, builder, input lock (`ea5cd6e0f4f9635b92eb5a4700cd5d9b70656faa9ac04549a9311a20cd33f73e`), patch (`ad570f9deaa91635d0f7914b9a2453ca967df508c33e9acc134f257a6569f0ba`), official reference, resource limits and isolation unchanged. Changed source, patch or input identities require separate approval; do not approve new digests merely to proceed.
+- The scoped privacy repair of the two remaining administrator-owned report ACLs within the task-owned private storage is authorized, preserving ownership and private SDDL backups. Normal Windows UAC and any platform-required permission prompts must still be honored. Do not circumvent denied or cancelled elevation.
+- Stop and ask the owner for scope expansion, changes outside the task-owned storage or approved environment, new private inputs or source/patch policy, weakened security or acceptance gates, destructive changes, shared system configuration changes, or any merge, flash or release. Preserve prior evidence and outputs. No acceptance or deployment is implied.
 
 ## P1 — Filesystem mode contamination
 
@@ -64,7 +73,6 @@ The approved entrypoint stopped at a confirmed runtime-VHD guard defect before
 any private compilation. A narrow, independently reviewed host correction uses
 OS-derived VM/capability identities only on exact configured disk leaves.
 54 container tests and 70 Windows checks pass; actual VHD/swap guard checks pass
-with service ACEs retained. The corrected final entrypoint still needs exact
-approval before private execution. See the [new continuation report](../docs/fw-001-acl-continuation-results.md)
+with service ACEs retained. At that point the corrected entrypoint still needed exact owner approval; the standing owner authorization above now covers it and later independently reviewed in-scope revisions. See the [new continuation report](../docs/fw-001-acl-continuation-results.md)
 and [sanitized evidence](../docs/fw-001-acl-continuation-evidence.json).
 All firmware acceptance boxes and strict artifact gates remain unchanged.
