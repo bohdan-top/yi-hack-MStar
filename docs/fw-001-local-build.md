@@ -1,6 +1,6 @@
 # FW-001 — Windows local baseline runner (full build acceptance pending)
 
-Current host repair status and new-entrypoint approval requirements are in the
+Historical host repair status is in the
 [ACL continuation report](fw-001-acl-continuation-results.md). The root ACL is
 repaired; two administrator-owned reports still need Windows elevation. Owners
 and Allow principals remain restricted to the current account, SYSTEM and
@@ -9,10 +9,11 @@ OS-verified current WSL VM and Windows-derived worker capability, with explicit
 noninheritable leaf access. Parents and ordinary files retain the strict policy.
 The runtime identity query uses the Microsoft WSL system distro and can start
 it; disk privacy checks precede the dedicated firmware runner. The runner does
-not change ACLs. This correction requires approval of its final exact revision.
+not change ACLs. The [standing owner authorization](../tasks/fw-001-targeted-remediation.md#standing-owner-authorization-2026-12-01) now covers the corrected entrypoint and later independently reviewed in-scope runner revisions; no per-SHA owner confirmation is needed.
 
-After approval of the exact reviewed entrypoint and the separately versioned
-patch digest, use `-ApprovedPatchSha256` to opt into the patched baseline.
+Supply the exact independently reviewed clean entrypoint SHA and the already
+approved patch digest using `-ApprovedEntrypoint` and `-ApprovedPatchSha256`.
+The technical identity checks remain unchanged.
 Use `-DiagnosticModule jq` once and `-DiagnosticModule rRTSPServer` twice first;
 each diagnostic call uses a fresh workspace, retains private module diagnostics,
 and explicitly reports that the full firmware build did not run. Omit the module
@@ -91,7 +92,7 @@ On Docker 29 with the containerd store, runtime image identity can be a manifest
 
 ## Minimum-input continuation (2026-11-27)
 
-See [minimum dependency audit and candidate provenance](fw-001-minimum-dependencies.md). All 15 public module archives now have verification evidence, including the two snapshot downloads omitted by the earlier inventory. Earlier counts and blockers above are historical. Private lock and entrypoint approval remain mandatory; no automatic approval is introduced. The semantic validator now decompresses supported JFFS2 payloads and checks model/base/hack versions for both build outputs, but actual compilation, repeat and release comparison are still pending.
+See [minimum dependency audit and candidate provenance](fw-001-minimum-dependencies.md). All 15 public module archives now have verification evidence, including the two snapshot downloads omitted by the earlier inventory. Earlier counts and blockers above are historical. Private lock approval and exact reviewed entrypoint identity remain mandatory; the standing owner authorization above governs routine runner revisions. The semantic validator now decompresses supported JFFS2 payloads and checks model/base/hack versions for both build outputs, but actual compilation, repeat and release comparison are still pending.
 
 
 ## Runtime fixes after approved execution
@@ -156,12 +157,11 @@ The primary checkpoint records and revalidates the metadata hash and the
 observation ID bound to one actual container's sampled isolation evidence.
 This protects against missing, stale, malformed or inconsistent local evidence;
 it is not a signed attestation against an attacker with write access to the
-entire trusted local staging/output environment. A new runner SHA requires new
-entrypoint approval. Old successful checkpoints are revision-specific and are
+entire trusted local staging/output environment. A new runner SHA requires independent review and exact revision verification under the standing owner authorization, not a new owner confirmation. Old successful checkpoints are revision-specific and are
 not reused; no verified input, lock, builder, cache or existing output is deleted.
 Mid-compilation resume remains unsupported.
 
-Before authorizing a new private run, execute the existing Linux FW-001/FW-008
+Before executing a new private run, execute the existing Linux FW-001/FW-008
 unit-test commands above in the dedicated WSL distro. The review's focused
 synthetic tests and limitations are recorded in the execution report. The
 approved lock and existing one-command invocation are unchanged except for the
