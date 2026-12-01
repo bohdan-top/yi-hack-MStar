@@ -80,6 +80,7 @@ function Assert-Fw001SwapPlacement([string]$ConfigPath, [string]$DataRoot) {
     # WSL configuration uses doubled backslashes in Windows paths.
     $swapPath = $settings['swapFile'].Replace('\\', '\')
     $null = Assert-Fw001DataPath $swapPath $DataRoot
+    Assert-Fw001PrivatePath $swapPath $DataRoot
     return 'data-root swap configured; effective VM state requires verification'
 }
 

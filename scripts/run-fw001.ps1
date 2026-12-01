@@ -77,6 +77,7 @@ try {
     $base = Assert-Fw001DataPath (ConvertFrom-Fw001WslBasePath $distros[0].BasePath) $root
     $vhd = Assert-Fw001DataPath (Join-Path $base 'ext4.vhdx') $root
     if (-not (Test-Path -LiteralPath $vhd -PathType Leaf)) { throw 'WSL_DATA_VHD_MISSING' }
+    Assert-Fw001PrivatePath $vhd $root
     $stage = 'WSL swap approval'
     $swapPlacement = Assert-Fw001SwapPlacement (Join-Path $env:USERPROFILE '.wslconfig') $root
     $stage = 'input approval'
