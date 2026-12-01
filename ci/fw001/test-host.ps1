@@ -17,6 +17,23 @@ $testParent = [IO.Path]::GetFullPath($TestRoot)
 $testDir = Join-Path $testParent ('fw001-host-test-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testDir | Out-Null
 try {
+    $acl = Get-Acl -LiteralPath $testDir
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($rule in @($acl.Access)) { $acl.RemoveAccessRuleSpecific($rule) }
+    foreach ($sid in @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')) {
+        $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+            [Security.Principal.SecurityIdentifier]::new($sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+    }
+    Set-Acl -LiteralPath $testDir -AclObject $acl
+    Assert-Fw001PrivatePath (Join-Path $testDir 'new child') $testDir
+    Check $true 'private root and new child accepted'
+    $aclFixture = Join-Path $testDir 'acl-fixture'
+    New-Item -ItemType Directory -Path $aclFixture | Out-Null
+    $broadAcl = Get-Acl -LiteralPath $aclFixture
+    $broadAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+        [Security.Principal.SecurityIdentifier]::new('S-1-5-11'), 'Read', 'Allow'))
+    Set-Acl -LiteralPath $aclFixture -AclObject $broadAcl
+    Reject { Assert-Fw001PrivatePath $aclFixture $testDir } 'PRIVATE_PATH_ACL_REQUIRED'
     Check ((ConvertFrom-Fw001WslBasePath '\\?\E:\FirmwareBuild\wsl') -ceq 'E:\FirmwareBuild\wsl') 'WSL extended path'
     Check ((ConvertFrom-Fw001WslBasePath 'E:\FirmwareBuild\wsl') -ceq 'E:\FirmwareBuild\wsl') 'WSL plain path'
     Check ((Assert-Fw001DataPath (Join-Path $testDir 'new leaf\input.json') $testDir) -ceq (Join-Path $testDir 'new leaf\input.json')) 'new leaf and spaces'
@@ -49,6 +66,7 @@ try {
     }
     Check (Test-Path -LiteralPath (Join-Path $target 'sentinel')) 'junction target retained'
     Check ((Get-Fw001PublicProgress '[FW-001] primary offline build') -ceq '[FW-001] primary offline build') 'reviewed progress visible'
+    Check ((Get-Fw001PublicProgress '[FW-001] targeted module diagnostic') -ceq '[FW-001] targeted module diagnostic') 'targeted progress visible'
     Check ($null -eq (Get-Fw001PublicProgress '[FW-001] private-marker')) 'arbitrary progress hidden'
     Check ($null -eq (Get-Fw001PublicProgress "[FW-001] primary offline build`nprivate-marker")) 'multiline progress hidden'
     $runner = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../scripts/run-fw001.ps1'))

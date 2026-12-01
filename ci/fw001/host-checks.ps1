@@ -29,6 +29,23 @@ function Assert-Fw001DataPath([string]$Path, [string]$DataRoot) {
     return $full
 }
 
+function Assert-Fw001PrivatePath([string]$Path, [string]$DataRoot) {
+    $current = Assert-Fw001DataPath $Path $DataRoot
+    $root = [IO.Path]::GetFullPath($DataRoot).TrimEnd('\', '/')
+    $trusted = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
+    while ($true) {
+        if (Test-Path -LiteralPath $current) {
+            $rules = (Get-Acl -LiteralPath $current).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+            foreach ($rule in $rules) {
+                if ($rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow -and
+                    $rule.IdentityReference.Value -notin $trusted) { throw 'PRIVATE_PATH_ACL_REQUIRED' }
+            }
+        }
+        if ($current.TrimEnd('\', '/') -ieq $root) { break }
+        $current = Split-Path -Parent $current
+    }
+}
+
 function Assert-Fw001SwapPlacement([string]$ConfigPath, [string]$DataRoot) {
     # Read only. Applying a changed .wslconfig requires an explicitly approved VM restart.
     if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { throw 'WSL_SWAP_APPROVAL_REQUIRED' }
@@ -56,6 +73,7 @@ function Get-Fw001PublicProgress([string]$Line) {
     # Only fixed messages authored by the reviewed runner may reach the console.
     $allowed = @('[FW-001] verify/cache inputs', '[FW-001] FW-008 private preflight',
         '[FW-001] primary offline build', '[FW-001] independent offline repeat build',
+        '[FW-001] targeted module diagnostic',
         '[FW-001] firmware artifact validation', '[FW-001] artifact validation PASS')
     if ($allowed -ccontains $Line) { return $Line }
 }

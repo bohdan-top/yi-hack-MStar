@@ -32,11 +32,13 @@ $drive = [IO.Path]::GetPathRoot($root)
 if ($drive -ieq [IO.Path]::GetPathRoot($env:SystemRoot)) { throw 'SYSTEM_DATA_DRIVE_REJECTED' }
 if (-not (Test-Path -LiteralPath $drive)) { throw 'DATA_DRIVE_UNAVAILABLE' }
 if ($root.TrimEnd('\') -ieq $drive.TrimEnd('\')) { throw 'DATA_ROOT_MUST_BE_A_DIRECTORY' }
+Assert-Fw001PrivatePath $root $root
 if (-not $Inputs) { $Inputs = Join-Path $root 'inputs' }
 if (-not $LockFile) { $LockFile = Join-Path $root 'lock.json' }
 if (-not $OutputRoot) { $OutputRoot = Join-Path $root 'outputs' }
 $reportDir = Assert-Fw001DataPath (Join-Path $root 'reports') $root
 New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+Assert-Fw001PrivatePath $reportDir $root
 $runId = [Guid]::NewGuid().ToString('N')
 $reportPath = Join-Path $reportDir ("fw001-host-$runId.json")
 $privateLog = Join-Path $reportDir ("private-fw001-host-$runId.log")
@@ -59,8 +61,10 @@ try {
     $Inputs = Assert-Fw001DataPath $Inputs $root
     $LockFile = Assert-Fw001DataPath $LockFile $root
     $OutputRoot = Assert-Fw001DataPath $OutputRoot $root
+    foreach ($privatePath in @($Inputs, $LockFile, $OutputRoot)) { Assert-Fw001PrivatePath $privatePath $root }
     if ($free -lt $MinimumFreeGB * 1GB) { throw 'INSUFFICIENT_DATA_DISK_SPACE' }
     $tempRoot = Assert-Fw001DataPath (Join-Path $root 'temp') $root
+    Assert-Fw001PrivatePath $tempRoot $root
     New-Item -ItemType Directory -Force -Path $tempRoot | Out-Null
     $env:TEMP = $tempRoot; $env:TMP = $tempRoot; $env:TMPDIR = $tempRoot
     $stage = 'WSL distribution'
