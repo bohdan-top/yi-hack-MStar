@@ -77,9 +77,15 @@ try {
     $base = Assert-Fw001DataPath (ConvertFrom-Fw001WslBasePath $distros[0].BasePath) $root
     $vhd = Assert-Fw001DataPath (Join-Path $base 'ext4.vhdx') $root
     if (-not (Test-Path -LiteralPath $vhd -PathType Leaf)) { throw 'WSL_DATA_VHD_MISSING' }
-    Assert-Fw001PrivatePath $vhd $root
+    $stage = 'WSL runtime disk privacy'
+    $swapConfig = Join-Path $env:USERPROFILE '.wslconfig'
+    $swapPath = Get-Fw001SwapPath $swapConfig $root
+    $diskPaths = @($vhd)
+    if ($null -ne $swapPath) { $diskPaths += $swapPath }
+    $runtimeAccess = Get-Fw001WslRuntimeAccess $diskPaths $root $privateLog
+    Assert-Fw001WslDiskPath $vhd $root $runtimeAccess
     $stage = 'WSL swap approval'
-    $swapPlacement = Assert-Fw001SwapPlacement (Join-Path $env:USERPROFILE '.wslconfig') $root
+    $swapPlacement = Assert-Fw001SwapPlacement $swapConfig $root $runtimeAccess
     $stage = 'input approval'
     if ($ApprovedLockSha256 -cnotmatch '^[a-f0-9]{64}$' -or $ApprovedEntrypoint -cnotmatch '^[a-f0-9]{40}$') {
         throw 'INDEPENDENT_INPUT_APPROVAL_REQUIRED'

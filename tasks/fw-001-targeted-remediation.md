@@ -54,3 +54,17 @@ or firmware compilation has run. Exact new entrypoint/patch approval and repair
 of the confirmed broad Windows private-storage ACL are required. Automatic
 approval review rejected that persistent ACL repair; existing ACLs are unchanged.
 All actual-candidate, repeat and official-equivalence acceptance boxes remain open.
+
+## Approved ACL continuation (2026-12-01)
+
+The owner approved the prior exact entrypoint/patch and scoped root ACL repair.
+The root repair is applied with a private SDDL backup and preserved ownership;
+two administrator-owned protected report ACLs still require Windows elevation.
+The approved entrypoint stopped at a confirmed runtime-VHD guard defect before
+any private compilation. A narrow, independently reviewed host correction uses
+OS-derived VM/capability identities only on exact configured disk leaves.
+54 container tests and 70 Windows checks pass; actual VHD/swap guard checks pass
+with service ACEs retained. The corrected final entrypoint still needs exact
+approval before private execution. See the [new continuation report](../docs/fw-001-acl-continuation-results.md)
+and [sanitized evidence](../docs/fw-001-acl-continuation-evidence.json).
+All firmware acceptance boxes and strict artifact gates remain unchanged.

@@ -1,11 +1,15 @@
 # FW-001 — Windows local baseline runner (full build acceptance pending)
 
-Current remediation status and approval requirements are in the
-[targeted results](fw-001-targeted-remediation-results.md). The host now rejects
-private paths with owners or Allow entries outside the current account, SYSTEM
-and Administrators. This includes selected input/validation files and distro/swap
-storage; parent-directory privacy alone is insufficient. The runner does not
-change ACLs. The retained data root currently requires an approved privacy repair.
+Current host repair status and new-entrypoint approval requirements are in the
+[ACL continuation report](fw-001-acl-continuation-results.md). The root ACL is
+repaired; two administrator-owned reports still need Windows elevation. Owners
+and Allow principals remain restricted to the current account, SYSTEM and
+Administrators. The exact distro/swap VHD leaves additionally permit only the
+OS-verified current WSL VM and Windows-derived worker capability, with explicit
+noninheritable leaf access. Parents and ordinary files retain the strict policy.
+The runtime identity query uses the Microsoft WSL system distro and can start
+it; disk privacy checks precede the dedicated firmware runner. The runner does
+not change ACLs. This correction requires approval of its final exact revision.
 
 After approval of the exact reviewed entrypoint and the separately versioned
 patch digest, use `-ApprovedPatchSha256` to opt into the patched baseline.
@@ -57,6 +61,7 @@ $env:TEMP = 'E:\FirmwareBuild\temp'
 $env:TMP = $env:TEMP
 $env:FW008_TEST_BASH = 'C:\Program Files\Git\bin\bash.exe'
 .\ci\fw001\test-host.ps1 -TestRoot $env:TEMP
+.\ci\fw001\test-wsl-runtime-acl.ps1 -TestRoot $env:TEMP
 python -B -m unittest discover -s ci/fw001 -p 'test_*.py'
 python -B -m unittest discover -s ci/fw008 -p 'test_*.py'
 ```
