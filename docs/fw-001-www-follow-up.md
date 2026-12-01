@@ -23,3 +23,21 @@ hashes. Timing metadata accounts for many differences. The `rRTSPServer`
 executables still differ in machine code. Checks against the official release
 also found file permission and executable byte differences. Both builds failed
 the static library search path check for `libjq`. FW-001 remains open.
+
+## Next steps
+
+1. Rebuild only `rRTSPServer` twice in clean workspaces with the pinned inputs.
+   Compare the executable code and linker output to isolate the cause of the
+   remaining difference between repeats.
+2. Check how the runner's `umask 077` affects the 365 image entries whose
+   permissions differ from the official release. Match the reference file
+   modes while protecting the private work and output directories.
+3. Remove build-machine paths from `libjq`'s `DT_RPATH` and verify that the
+   installed image supplies the libraries and symbol versions it needs.
+
+After the fixes are reviewed and the exact runner is approved, run two clean
+offline builds and recheck artifact structure, ARM compatibility, repeat
+differences and the pinned official release. Record any upstream source change
+as a patched build. Complete [FW-002](../tasks/fw-002-security-and-privacy-baseline.md)
+and [FW-012](../tasks/fw-012-safe-upgrade-and-release-gates.md) before the first
+controlled flash.
