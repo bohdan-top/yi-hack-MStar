@@ -5,20 +5,23 @@ Baseline evidence: PR #3 head `57dd25db9a208440023ee6bf2422d41e54eacf03`, [execu
 
 ## Scope and guardrails
 
-- Retain the approved source, builder/input lock, official reference digest, offline isolation, verified cache, private output handling, 6 CPU / 8 GiB limits and serial compilation guard. Use the existing alternate-disk configuration; do not move user data, clear caches, or publish private files.
+- Retain the pinned upstream source, approved builder/input lock, official reference digest, offline isolation, verified cache, private output handling, 6 CPU / 8 GiB limits and serial compilation guard. Use the existing alternate-disk configuration; do not move user data, clear caches, or publish private files.
 - Keep prior artifacts and reports immutable. Do not mix old outputs with a new reviewed entrypoint or count a diagnostic run as acceptance. Apply the standing execution authorization below; exact revision verification and independent review remain mandatory before private execution.
 - Diagnose retained artifacts first; compile individual affected modules only when necessary in an approved isolated disposable workspace. Diagnostic outputs are not full firmware candidates.
-- Do not change the pinned firmware source or approved inputs silently. If an upstream source/build patch is needed, version and review it explicitly, update provenance and obtain the required approvals; never bypass the source verification gate.
+- Keep the pinned upstream source and approved external inputs unchanged. In-scope source/build fixes may be applied through the versioned remediation patch and reviewed under the standing authorization below. Record the exact patch digest and provenance; never bypass source or input verification.
 - No arbitrary ELF normalization, path allowlisting, chmod recursion, waivers, or silent weakening of acceptance criteria. No flash, merge, or release approval.
 
 ## Standing owner authorization (2026-12-01)
 
-The owner authorizes autonomous FW-001 build-runner remediation and execution on this branch, including the reviewed entrypoint `42e441212e8d18bb47d85a9cb8a7f161665be393` and subsequent in-scope revisions. No separate owner confirmation is needed for each new entrypoint SHA. This supersedes prior per-revision owner-confirmation requirements, not the technical verification or review gates.
+The owner authorizes autonomous FW-001 investigation, in-scope source/build patch and runner remediation, independent review, testing, commits, pushes and local execution on this branch. This supersedes previous per-entrypoint and per-remediation-patch owner-confirmation requirements, including those in historical reports. Technical verification, independent review, platform permissions and all acceptance gates remain mandatory.
 
-- Investigate, fix, test, independently review, commit, and execute in-scope host/build-runner changes. Before exposing private inputs, review the exact clean executable revision and pass the required offline/host checks; supply that full SHA to the unchanged `-ApprovedEntrypoint` parameter and record the revision and review evidence. If executable code changes after review, repeat the review and tests, not the owner confirmation.
-- Keep the approved source, builder, input lock (`ea5cd6e0f4f9635b92eb5a4700cd5d9b70656faa9ac04549a9311a20cd33f73e`), patch (`ad570f9deaa91635d0f7914b9a2453ca967df508c33e9acc134f257a6569f0ba`), official reference, resource limits and isolation unchanged. Changed source, patch or input identities require separate approval; do not approve new digests merely to proceed.
-- The scoped privacy repair of the two remaining administrator-owned report ACLs within the task-owned private storage is authorized, preserving ownership and private SDDL backups. Normal Windows UAC and any platform-required permission prompts must still be honored. Do not circumvent denied or cancelled elevation.
-- Stop and ask the owner for scope expansion, changes outside the task-owned storage or approved environment, new private inputs or source/patch policy, weakened security or acceptance gates, destructive changes, shared system configuration changes, or any merge, flash or release. Preserve prior evidence and outputs. No acceptance or deployment is implied.
+- Continue from the current branch HEAD through all remaining FW-001 acceptance criteria. Do not stop merely because an intermediate fix is committed, a diagnostic finishes, a review is needed, or an in-scope patch digest changes. Investigate and remediate failures autonomously, run the next eligible validation step, and continue until every acceptance gate passes or a genuine blocker requires owner action. Preserve evidence and commit/push validated changes and an accurate final report to this branch.
+- In-scope source/build patches must be narrowly justified by evidence, versioned, independently reviewed and regression-tested. Compute the SHA-256 of the exact reviewed remediation patch, record its old/new digest, scope and provenance, and supply the new digest through the existing `-ApprovedPatchSha256` parameter without another owner confirmation. The same authorization covers the jq RPATH fix in `4757ef8` and later reviewed in-scope patches. Never substitute arbitrary inputs, disable digest checks, or treat an unreviewed digest as authorized.
+- Before exposing private inputs, independently review the exact clean executable revision and pass required offline/host checks; supply its full SHA through the unchanged `-ApprovedEntrypoint` parameter. Record the revision, patch/helper identities, review and test evidence. If executable code or patch contents change after review, repeat the applicable review and checks before execution, not owner confirmation.
+- Keep the pinned upstream source revision, builder, input lock (`ea5cd6e0f4f9635b92eb5a4700cd5d9b70656faa9ac04549a9311a20cd33f73e`), external input identities, official reference, resource limits and isolation unchanged. Changes to these require separate owner approval; the authorization to update the remediation patch does not extend to them.
+- Use retained evidence first, targeted diagnostics where justified, then fresh primary and independent repeat full builds once eligible. Do not reuse outputs across revisions, count diagnostics as acceptance, or weaken official-comparison, ABI, privacy or reproducibility gates. Independent reviewers must evaluate the actual changes and evidence, not merely endorse progress.
+- The scoped privacy repair of the two remaining administrator-owned report ACLs within the task-owned private storage is authorized, preserving ownership and private SDDL backups. Normal Windows UAC and platform-required permission prompts must still be honored. Do not circumvent denied or cancelled elevation.
+- Stop and ask the owner only for genuine blockers that cannot be resolved within this authorization: scope expansion, changes outside the task-owned storage or approved environment, new external/private inputs or pinned upstream source changes, weakened security or acceptance gates, destructive changes, shared system configuration changes, required platform permissions or any merge, flash or release. Explain the exact blocker, evidence, attempted remedies and required owner action. No acceptance or deployment is implied.
 
 ## P1 — Filesystem mode contamination
 
@@ -86,8 +89,10 @@ offline rRTSPServer diagnostics. See the [validation report](../docs/fw-001-patc
 and [sanitized evidence](../docs/fw-001-patched-validation-evidence.json).
 
 The rebuilt libjq still contains legacy `DT_RPATH=/usr/local/lib`. The
-generated Makefile passes it explicitly to the linker. The next jq patch
-requires a new approved digest. The installed RTSP executables match across
+generated Makefile passes it explicitly to the linker. Under the historical
+policy the next jq patch required separate digest approval; the standing
+owner authorization above now permits independently reviewed in-scope patch
+updates without another owner confirmation. The installed RTSP executables match across
 the two diagnostics, and their machine code differs from the official image.
 The full candidate and repeat build, image/packaging checks, checkpoint
 recovery and strict official comparison remain pending.
