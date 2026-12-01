@@ -89,6 +89,7 @@ try {
     if ((Get-FileHash -LiteralPath $LockFile -Algorithm SHA256).Hash.ToLowerInvariant() -cne $ApprovedLockSha256) {
         throw 'INPUT_LOCK_DIGEST_MISMATCH'
     }
+    Assert-Fw001PrivateInputs $LockFile $Inputs $root
     $stage = 'Linux runner'
     Write-Host '[FW-001] Starting the verified Linux runner; diagnostics remain private.'
     if (-not $OfficialReferenceArchive) { $OfficialReferenceArchive = Join-Path $root 'candidates/official-y203c_0.5.8.tgz' }
@@ -106,6 +107,12 @@ try {
         $PrimaryOutput = Assert-Fw001DataPath $PrimaryOutput $root
         $RepeatOutput = Assert-Fw001DataPath $RepeatOutput $root
         $ReferenceDirectory = Assert-Fw001DataPath $ReferenceDirectory $root
+        foreach ($folder in @($PrimaryOutput, $RepeatOutput, $ReferenceDirectory)) {
+            Assert-Fw001PrivatePath $folder $root
+            foreach ($name in @('home_y203c','sys_y203c','y203c_0.5.8.tgz','metadata.json','private-build.log')) {
+                Assert-Fw001PrivatePath (Join-Path $folder $name) $root
+            }
+        }
         $entry = Convert-WslPath (Join-Path $repo 'ci/fw001/artifact_validation.py')
         $validationReport = Join-Path $reportDir ("fw001-validation-$runId.json")
         $argsList = @('python3','-B',$entry,(Convert-WslPath $PrimaryOutput),

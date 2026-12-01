@@ -29,20 +29,34 @@ function Assert-Fw001DataPath([string]$Path, [string]$DataRoot) {
     return $full
 }
 
+function Assert-Fw001PrivateAcl([Security.AccessControl.FileSystemSecurity]$Acl) {
+    $trusted = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
+    $owner = $Acl.GetOwner([Security.Principal.SecurityIdentifier])
+    if ($null -eq $owner -or $owner.Value -notin $trusted) { throw 'PRIVATE_PATH_ACL_REQUIRED' }
+    foreach ($rule in $Acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+        if ($rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow -and
+            $rule.IdentityReference.Value -notin $trusted) { throw 'PRIVATE_PATH_ACL_REQUIRED' }
+    }
+}
+
 function Assert-Fw001PrivatePath([string]$Path, [string]$DataRoot) {
     $current = Assert-Fw001DataPath $Path $DataRoot
     $root = [IO.Path]::GetFullPath($DataRoot).TrimEnd('\', '/')
-    $trusted = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
     while ($true) {
         if (Test-Path -LiteralPath $current) {
-            $rules = (Get-Acl -LiteralPath $current).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
-            foreach ($rule in $rules) {
-                if ($rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow -and
-                    $rule.IdentityReference.Value -notin $trusted) { throw 'PRIVATE_PATH_ACL_REQUIRED' }
-            }
+            Assert-Fw001PrivateAcl (Get-Acl -LiteralPath $current)
         }
         if ($current.TrimEnd('\', '/') -ieq $root) { break }
         $current = Split-Path -Parent $current
+    }
+}
+
+function Assert-Fw001PrivateInputs([string]$LockFile, [string]$Inputs, [string]$DataRoot) {
+    $lock = Get-Content -LiteralPath $LockFile -Raw | ConvertFrom-Json
+    foreach ($entry in $lock.files) {
+        if ($entry.path -isnot [string] -or -not $entry.path) { throw 'INPUT_LOCK_FORMAT_ERROR' }
+        $file = Assert-Fw001DataPath (Join-Path $Inputs $entry.path) $Inputs
+        Assert-Fw001PrivatePath $file $DataRoot
     }
 }
 

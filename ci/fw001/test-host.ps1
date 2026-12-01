@@ -34,6 +34,30 @@ try {
         [Security.Principal.SecurityIdentifier]::new('S-1-5-11'), 'Read', 'Allow'))
     Set-Acl -LiteralPath $aclFixture -AclObject $broadAcl
     Reject { Assert-Fw001PrivatePath $aclFixture $testDir } 'PRIVATE_PATH_ACL_REQUIRED'
+    $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $memoryAcl = [Security.AccessControl.DirectorySecurity]::new()
+    $memoryAcl.SetOwner($userSid)
+    $memoryAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($userSid, 'FullControl', 'Allow'))
+    Assert-Fw001PrivateAcl $memoryAcl
+    Check $true 'trusted descriptor accepted'
+    $memoryAcl.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-11'))
+    Reject { Assert-Fw001PrivateAcl $memoryAcl } 'PRIVATE_PATH_ACL_REQUIRED'
+    $nullAcl = [Security.AccessControl.DirectorySecurity]::new()
+    $nullAcl.SetSecurityDescriptorSddlForm("O:$($userSid.Value)D:NO_ACCESS_CONTROL")
+    Reject { Assert-Fw001PrivateAcl $nullAcl } 'PRIVATE_PATH_ACL_REQUIRED'
+    $inputFixture = Join-Path $testDir 'input-fixture'
+    New-Item -ItemType Directory -Path $inputFixture | Out-Null
+    $inputFile = Join-Path $inputFixture 'source.tar'
+    'fixture' | Set-Content -LiteralPath $inputFile
+    $inputAcl = Get-Acl -LiteralPath $inputFile
+    $inputAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+        [Security.Principal.SecurityIdentifier]::new('S-1-5-11'), 'Read', 'Allow'))
+    Set-Acl -LiteralPath $inputFile -AclObject $inputAcl
+    $lockFixture = Join-Path $testDir 'lock-fixture.json'
+    '{"files":[{"path":"source.tar"}]}' | Set-Content -LiteralPath $lockFixture
+    Reject { Assert-Fw001PrivateInputs $lockFixture $inputFixture $testDir } 'PRIVATE_PATH_ACL_REQUIRED'
+    '{"files":[{"path":"../escape"}]}' | Set-Content -LiteralPath $lockFixture
+    Reject { Assert-Fw001PrivateInputs $lockFixture $inputFixture $testDir } 'PATH_OUTSIDE_DATA_ROOT'
     Check ((ConvertFrom-Fw001WslBasePath '\\?\E:\FirmwareBuild\wsl') -ceq 'E:\FirmwareBuild\wsl') 'WSL extended path'
     Check ((ConvertFrom-Fw001WslBasePath 'E:\FirmwareBuild\wsl') -ceq 'E:\FirmwareBuild\wsl') 'WSL plain path'
     Check ((Assert-Fw001DataPath (Join-Path $testDir 'new leaf\input.json') $testDir) -ceq (Join-Path $testDir 'new leaf\input.json')) 'new leaf and spaces'
