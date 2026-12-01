@@ -1,8 +1,9 @@
 --- a/src/jq/init.jq
 +++ b/src/jq/init.jq
-@@ -17,3 +17,4 @@
+@@ -17,3 +17,5 @@
  export CFLAGS+="-Os -ffunction-sections -fdata-sections"
  export LDFLAGS+="-Wl,--gc-sections"
++python3 /inputs/remediation.py jq-configure "$PWD" || exit 1
  ./configure --host=arm-linux-gnueabihf --disable-docs
 +python3 /inputs/remediation.py libtool "$PWD"
 --- a/src/rRTSPServer/init.rRTSPServer

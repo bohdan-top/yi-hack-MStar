@@ -96,6 +96,27 @@ class RemediationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 r.fdk(root)
 
+    def test_jq_configure_removes_only_the_bundled_oniguruma_rpath(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            configure = root / 'configure'
+            link_dir = '-L${srcdir}/vendor/oniguruma/src'
+            bundled = f'onig_LDFLAGS="{link_dir} -Wl,-rpath,${{libdir}}"'
+            other = 'onig_LDFLAGS="-L${with_oniguruma}/lib"\nLDFLAGS="-Wl,--gc-sections"\n'
+            before = f'{other}  {bundled}\n'.encode()
+            after = f'{other}  onig_LDFLAGS="{link_dir}"\n'.encode()
+            configure.write_bytes(before)
+            self.assertEqual(r.jq_configure(root), [dict(
+                path=configure.as_posix(), before_sha256=hashlib.sha256(before).hexdigest(),
+                after_sha256=hashlib.sha256(after).hexdigest())])
+            self.assertEqual(configure.read_bytes(), after)
+            for unexpected in (after, before + before):
+                with self.subTest(unexpected=unexpected):
+                    configure.write_bytes(unexpected)
+                    with self.assertRaises(ValueError):
+                        r.jq_configure(root)
+                    self.assertEqual(configure.read_bytes(), unexpected)
+
     def test_libtool_removes_build_paths_at_link_configuration(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -126,6 +147,10 @@ class RemediationTests(unittest.TestCase):
             result = subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', str(patch_file)],
                                     cwd=target, capture_output=True, text=True, check=True)
             self.assertNotIn('offset', result.stdout)
+            jq_init = (target / names[0]).read_text().splitlines()
+            configure = jq_init.index('./configure --host=arm-linux-gnueabihf --disable-docs')
+            self.assertEqual(jq_init[configure - 1], 'python3 /inputs/remediation.py jq-configure "$PWD" || exit 1')
+            self.assertEqual(jq_init[configure + 1], 'python3 /inputs/remediation.py libtool "$PWD"')
             self.assertIn('gzip -n -f -9', (target / names[2]).read_text())
             packer = (target / names[3]).read_text()
             self.assertIn('mkfs.jffs2 -f -l', packer)

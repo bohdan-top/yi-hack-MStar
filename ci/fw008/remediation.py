@@ -46,6 +46,12 @@ def fdk(root):
             for name in FDK_FILES]
 
 
+def jq_configure(root):
+    link_dir = '-L${srcdir}/vendor/oniguruma/src'
+    old = f'onig_LDFLAGS="{link_dir} -Wl,-rpath,${{libdir}}"'
+    return [replace(root / 'configure', [(old, f'onig_LDFLAGS="{link_dir}"', 1)])]
+
+
 def libtool(root):
     rows = []
     for name in ('libtool', 'vendor/oniguruma/libtool'):
@@ -86,6 +92,8 @@ def main():
         rows = apply(root, patch)
     elif action == 'fdk':
         rows = fdk(root)
+    elif action == 'jq-configure':
+        rows = jq_configure(root)
     elif action == 'libtool':
         rows = libtool(root)
     else:
