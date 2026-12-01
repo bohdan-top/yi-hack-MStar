@@ -41,6 +41,8 @@ class Bootstrap(unittest.TestCase):
             build.public_preflight("a" * 40, "preflight")
         with self.assertRaises(build.Blocked):
             build.public_preflight(build.BASE, "full")
+        with self.assertRaises(build.Blocked):
+            build.public_preflight(build.BASE, "diagnostic")
 
     def test_verified_clean_stage_and_tamper(self):
         with tempfile.TemporaryDirectory() as d:

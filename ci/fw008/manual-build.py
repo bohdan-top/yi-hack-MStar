@@ -177,7 +177,7 @@ def public_preflight(source, mode):
     print(f"Inventory: {len(inventory['files'])} inputs, "
           f"{sum(x['sha256'] is not None for x in inventory['files'])} provenance-backed candidate digests.")
     print("Public preflight: inventory present; private inputs NOT VERIFIED; full build NOT RUN.")
-    require(mode != "full", "Hosted full build disabled: use trusted offline local build with approved inputs")
+    require(mode == "preflight", "Hosted compilation disabled: use trusted offline local build with approved inputs")
 
 
 def verified_outputs(work):
@@ -236,7 +236,10 @@ def local(args):
         print("Private input staging and SHA-256 checks passed; no firmware compiled yet.")
         if args.mode == "preflight":
             return
-        require(args.output, "Full build requires a new private --output directory")
+        require(args.output, "Build requires a new private --output directory")
+        module = getattr(args, "diagnostic_module", None)
+        require((args.mode == "diagnostic" and module in ("jq", "rRTSPServer")) or
+                (args.mode == "full" and module is None), "Explicit diagnostic module/mode required")
         output = args.output.resolve()
         require(not output.is_relative_to(ROOT) and not output.exists(), "Output must be new and outside checkout")
         require(shutil.which("docker"), "Docker CLI required")
@@ -258,6 +261,8 @@ def local(args):
             for name in ("remediation.py", "remediation.patch"):
                 shutil.copyfile(ROOT / "ci/fw008" / name, stage / name)
             (stage / "remediation.json").write_text(json.dumps(policy))
+        if module:
+            (stage / "diagnostic-module").write_text(module + "\n")
         with (output / "private-build.log").open("wb") as log:
             command(["docker", "load", "--input", str(stage / "builder.tar")],
                     stdout=log, stderr=subprocess.STDOUT)
@@ -267,7 +272,9 @@ def local(args):
                     not info["Config"].get("Volumes") and info["Os"] == "linux",
                     "Unexpected builder identity/platform/volumes")
             command(docker_args(lock["image_id"], stage, work, args.cpus, args.memory_gib, getattr(args, "observation_id", None)), stdout=log, stderr=subprocess.STDOUT)
-        expected = verified_outputs(work)
+        expected = [work / "diagnostic.tar"] if module else verified_outputs(work)
+        require(all(p.is_file() and not p.is_symlink() and p.stat().st_size > 0 for p in expected),
+                "Missing build outputs")
         checksums = {}
         for p in expected:
             dest = output / p.name
@@ -282,15 +289,19 @@ def local(args):
             "baseline_archive_aliases": args.source == BASE,
             "requested_cpus": args.cpus, "requested_memory_gib": args.memory_gib, "compilation_jobs": 1,
             "observation_id": getattr(args, "observation_id", None),
+            "execution_kind": "module-diagnostic" if module else "firmware-candidate",
+            "diagnostic_module": module,
             "remediation_provenance": [json.loads(line) for line in
                 (work / "remediation-provenance.jsonl").read_text().splitlines()] if policy else []
         }, indent=2) + "\n")
-        print("Full local build produced private outputs; NOT release-approved.")
+        print("Diagnostic module compiled; full firmware NOT RUN." if module else
+              "Full local build produced private outputs; NOT release-approved.")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["preflight", "full"], default="preflight")
+    parser.add_argument("--mode", choices=["preflight", "full", "diagnostic"], default="preflight")
+    parser.add_argument("--diagnostic-module", choices=["jq", "rRTSPServer"])
     parser.add_argument("--source", default=BASE)
     parser.add_argument("--public", action="store_true")
     parser.add_argument("--lock", type=Path)

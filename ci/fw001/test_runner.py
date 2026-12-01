@@ -15,6 +15,29 @@ spec.loader.exec_module(runner)
 
 
 class RunnerTests(unittest.TestCase):
+    def test_module_diagnostic_is_verified_separately_and_cannot_resume_as_firmware(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key = dict(entrypoint='a'*40, lock='b'*64, image='sha256:'+'c'*64, cpus=6, memory_gib=8,
+                       patch='d'*64)
+            (root / 'diagnostic.tar').write_bytes(b'synthetic module output')
+            hashes = {'diagnostic.tar': runner.fw.digest(root / 'diagnostic.tar')}
+            data = dict(target='y203c', source_sha=runner.fw.BASE, entrypoint_sha=key['entrypoint'],
+                        lock_sha256=key['lock'], builder_image=key['image'], requested_cpus=6,
+                        requested_memory_gib=8, patch_sha256=key['patch'], release_approved=False,
+                        execution_kind='module-diagnostic', diagnostic_module='jq', output_sha256=hashes)
+            runner.atomic_json(root / 'metadata.json', data)
+            self.assertEqual(runner.verify_diagnostic_output(root, key, 'jq'), hashes)
+            with self.assertRaises(runner.fw.Blocked):
+                runner.verify_outputs(root, key)
+            with self.assertRaises(runner.fw.Blocked):
+                runner.verify_diagnostic_output(root, key, 'rRTSPServer')
+            with self.assertRaises(runner.fw.Blocked):
+                runner.verify_diagnostic_output(root, {**key, 'patch': 'e'*64}, 'jq')
+            (root / 'diagnostic.tar').write_bytes(b'tampered')
+            with self.assertRaises(runner.fw.Blocked):
+                runner.verify_diagnostic_output(root, key, 'jq')
+
     def test_container_limits_and_existing_isolation(self):
         with patch.object(runner.os, "sched_getaffinity", return_value=set(range(8)), create=True), \
                 patch.object(runner.os, "getuid", return_value=1000, create=True), \

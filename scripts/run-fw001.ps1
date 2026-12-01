@@ -12,6 +12,7 @@ param(
     [string]$ApprovedLockSha256,
     [string]$ApprovedEntrypoint,
     [string]$ApprovedPatchSha256,
+    [ValidateSet('jq','rRTSPServer')][string]$DiagnosticModule,
     [string]$OfficialReferenceArchive,
     [string]$ReferenceDirectory,
     [string]$PrimaryOutput,
@@ -96,6 +97,7 @@ try {
         '--min-free-gib',"$MinimumFreeGB",'--approved-lock-sha256',$ApprovedLockSha256,
         '--approved-entrypoint',$ApprovedEntrypoint,'--reference-archive',(Convert-WslPath $OfficialReferenceArchive))
     if ($ValidateOnly) {
+        if ($DiagnosticModule) { throw 'INCOMPATIBLE_DIAGNOSTIC_FLAGS' }
         if ($Clean -or $PreflightOnly) { throw 'INCOMPATIBLE_VALIDATION_FLAGS' }
         $PrimaryOutput = Assert-Fw001DataPath $PrimaryOutput $root
         $RepeatOutput = Assert-Fw001DataPath $RepeatOutput $root
@@ -110,6 +112,7 @@ try {
     }
     if ($Clean) { $argsList += '--clean' }
     if ($ApprovedPatchSha256) { $argsList += @('--approved-patch-sha256', $ApprovedPatchSha256) }
+    if ($DiagnosticModule) { $argsList += @('--diagnostic-module', $DiagnosticModule) }
     if ($PreflightOnly) { $argsList += '--preflight-only' }
     & wsl.exe --distribution $Distro --exec @argsList 2>&1 | ForEach-Object {
         $line = $_.ToString()
@@ -119,7 +122,7 @@ try {
     }
     $runnerCode = $LASTEXITCODE
     if ($runnerCode -ne 0) { throw 'LINUX_RUNNER_BLOCKED' }
-    $status = if ($PreflightOnly) { 'PREFLIGHT PASS; full build NOT RUN' } elseif ($ValidateOnly) { 'ARTIFACT VALIDATION PASS' } else { 'BUILD AND VALIDATION PASS' }
+    $status = if ($DiagnosticModule) { 'DIAGNOSTIC ONLY; full build NOT RUN' } elseif ($PreflightOnly) { 'PREFLIGHT PASS; full build NOT RUN' } elseif ($ValidateOnly) { 'ARTIFACT VALIDATION PASS' } else { 'BUILD AND VALIDATION PASS' }
     $exitCode = 0
 } catch {
     # Arbitrary exception text can contain private paths, URLs or input data.

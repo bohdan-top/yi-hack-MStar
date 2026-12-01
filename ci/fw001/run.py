@@ -84,6 +84,8 @@ def verify_outputs(folder, key):
             and data["requested_memory_gib"] == key["memory_gib"]
             and data.get("patch_sha256") == key.get("patch")
             and data["release_approved"] is False, "Output provenance mismatch")
+    require(data.get("execution_kind", "firmware-candidate") == "firmware-candidate"
+            and not data.get("diagnostic_module"), "Diagnostic output is not a firmware candidate")
     hashes = {}
     for name in NAMES:
         path = folder / name
@@ -98,6 +100,24 @@ def verify_outputs(folder, key):
             with archive.extractfile(member) as stream:
                 require(hashlib.file_digest(stream, "sha256").hexdigest() == hashes[member.name],
                         "Archive content mismatch")
+    return hashes
+
+
+def verify_diagnostic_output(folder, key, module):
+    require(folder.is_dir() and not folder.is_symlink(), "Invalid diagnostic output directory")
+    meta = folder / "metadata.json"
+    require(safe_file(meta, folder), "Missing diagnostic metadata")
+    data = json.loads(meta.read_text())
+    require(data.get("execution_kind") == "module-diagnostic" and data.get("diagnostic_module") == module
+            and data["source_sha"] == fw.BASE and data["entrypoint_sha"] == key["entrypoint"]
+            and data["lock_sha256"] == key["lock"] and data["builder_image"] == key["image"]
+            and data["requested_cpus"] == key["cpus"] and data["requested_memory_gib"] == key["memory_gib"]
+            and data.get("patch_sha256") == key.get("patch") and data["release_approved"] is False,
+            "Diagnostic provenance mismatch")
+    output = folder / "diagnostic.tar"
+    require(safe_file(output, folder) and output.stat().st_size > 0, "Missing diagnostic output")
+    hashes = {output.name: fw.digest(output)}
+    require(hashes == data["output_sha256"], "Diagnostic output digest mismatch")
     return hashes
 
 
@@ -188,7 +208,10 @@ def run(args, report):
             "Build entrypoint files must be pristine")
     require(1 <= args.cpus <= len(os.sched_getaffinity(0)) and args.memory_gib >= 1,
             "Requested resource limits unavailable")
-    if not args.preflight_only:
+    module = getattr(args, "diagnostic_module", None)
+    require(module in (None, "jq", "rRTSPServer") and not (module and (args.preflight_only or args.clean)),
+            "Incompatible diagnostic flags")
+    if not args.preflight_only and module is None:
         require(args.reference_archive is not None and args.reference_archive.is_file()
                 and fw.digest(args.reference_archive) == artifact_validation.REFERENCE_SHA256,
                 "Supply the independently verified official reference archive")
@@ -279,16 +302,25 @@ def run(args, report):
                 observer = resource_observer.Observer(token, key["image"], args.stage_root)
                 observer.start()
                 try:
-                    subprocess.run(shared + ["--mode", "full", "--output", str(out),
-                                            "--observation-id", token], check=True)
+                    extra = ["--diagnostic-module", module] if module else []
+                    subprocess.run(shared + ["--mode", "diagnostic" if module else "full", "--output", str(out),
+                                            "--observation-id", token] + extra, check=True)
                 finally:
                     observations = observer.finish()
                     report.setdefault("container_observations", []).extend(observations)
-                hashes = verify_outputs(out, key)
+                hashes = verify_diagnostic_output(out, key, module) if module else verify_outputs(out, key)
                 require(json.loads((out / "metadata.json").read_text())["observation_id"] == token
                         and resource_observer.valid_observations(observations, key, token),
                         "Actual container isolation/resource evidence incomplete")
                 return out, hashes
+
+            if module:
+                output, hashes = stage("targeted module diagnostic", lambda: new_build("diagnostic-" + module))
+                report["diagnostic_output"] = output.name
+                report["diagnostic_sha256"] = hashes
+                report["diagnostic_module"] = module
+                report["status"] = "DIAGNOSTIC ONLY; full build NOT RUN"
+                return 0
 
             first = None if args.clean else resume_primary(
                 checkpoint, args.output_root, key, report)
@@ -335,6 +367,7 @@ def main():
     parser.add_argument("--clean", action="store_true")
     parser.add_argument("--preflight-only", action="store_true")
     parser.add_argument("--approved-patch-sha256")
+    parser.add_argument("--diagnostic-module", choices=["jq", "rRTSPServer"])
     args = parser.parse_args()
     report = {"status": "BLOCKED", "stages": [], "requested_cpus": args.cpus,
               "requested_memory_gib": args.memory_gib, "verified_local_inputs": 0,

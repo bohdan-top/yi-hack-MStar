@@ -8,6 +8,28 @@ import unittest
 
 @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux mode semantics')
 class FirmwareModes(unittest.TestCase):
+    def test_module_diagnostic_never_initializes_or_packages_firmware(self):
+        runner = Path(__file__).with_name('build-offline.sh').read_text()
+        stages = runner.split('# Firmware filesystem modes must not inherit the private staging umask.\n', 1)[1]
+        for module in ('jq', 'rRTSPServer', 'www'):
+            with self.subTest(module=module), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / 'scripts').mkdir()
+                (root / 'src' / module).mkdir(parents=True)
+                (root / 'scripts/compile.sh').write_text('printf compiled > "src/$1/compiled"\n')
+                for name in ('init_sysroot.sh', 'pack_fw.sh'):
+                    (root / 'scripts' / name).write_text('touch firmware-stage-ran\nexit 1\n')
+                control = root / 'diagnostic-module'
+                control.write_text(module + '\n')
+                script = stages.replace('/inputs/diagnostic-module', str(control)).replace(
+                    '/work/diagnostic.tar', str(root / 'diagnostic.tar')).replace('/work/source/src', str(root / 'src'))
+                result = subprocess.run(['bash', '-ec', 'check_download() { :; }\n' + script],
+                                        cwd=root, capture_output=True, timeout=30)
+                self.assertEqual(result.returncode, 0 if module != 'www' else 1)
+                self.assertEqual((root / 'diagnostic.tar').exists(), module != 'www')
+                self.assertFalse((root / 'firmware-stage-ran').exists())
+                self.assertEqual((root / 'src' / module / 'compiled').exists(), module != 'www')
+
     def test_firmware_build_uses_target_modes_inside_private_workspace(self):
         runner = Path(__file__).with_name('build-offline.sh').read_text()
         marker = '# Firmware filesystem modes must not inherit the private staging umask.\n'

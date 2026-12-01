@@ -91,6 +91,14 @@ PY
 # Firmware filesystem modes must not inherit the private staging umask.
 (
     umask 022
+    if [[ -f /inputs/diagnostic-module ]]; then
+        read -r module < /inputs/diagnostic-module
+        case "$module" in jq|rRTSPServer) ;; *) exit 1 ;; esac
+        bash -e scripts/compile.sh "$module"
+        check_download /work/unexpected-download
+        tar -cf /work/diagnostic.tar -C /work/source/src "$module"
+        exit 0
+    fi
     bash -e scripts/init_sysroot.sh y203c
     check_download /work/unexpected-download
     bash -e scripts/compile.sh
