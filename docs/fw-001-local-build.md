@@ -1,15 +1,20 @@
 # FW-001 — Windows local baseline runner (full build acceptance pending)
 
-Historical host repair status is in the
-[ACL continuation report](fw-001-acl-continuation-results.md). The root ACL is
-repaired; two administrator-owned reports still need Windows elevation. Owners
-and Allow principals remain restricted to the current account, SYSTEM and
-Administrators. The exact distro/swap VHD leaves additionally permit only the
-OS-verified current WSL VM and Windows-derived worker capability, with explicit
-noninheritable leaf access. Parents and ordinary files retain the strict policy.
-The runtime identity query uses the Microsoft WSL system distro and can start
-it; disk privacy checks precede the dedicated firmware runner. The runner does
-not change ACLs. The [standing owner authorization](../tasks/fw-001-targeted-remediation.md#standing-owner-authorization-2026-12-01) now covers the corrected entrypoint and later independently reviewed in-scope runner revisions; no per-SHA owner confirmation is needed.
+The [latest validation](fw-001-patched-validation.md) records the completed
+report ACL repairs and offline module diagnostics. The approved patched build
+still embeds an explicit linker RPATH that blocks the jq ABI gate. The two
+RTSP diagnostics produced the same executable. Its machine code differs from
+the official release.
+
+Owners and Allow principals remain restricted to the current account, SYSTEM
+and Administrators. The exact distro/swap VHD leaves additionally permit only
+the OS-verified current WSL VM and Windows-derived worker capability, with
+explicit noninheritable leaf access. Parents and ordinary files retain the
+strict policy. The runner checks disk privacy before it invokes the dedicated
+firmware runner. On a cold start, keep the dedicated WSL session open until its
+native Docker daemon responds to `docker version`, then invoke the wrapper.
+The [standing owner authorization](../tasks/fw-001-targeted-remediation.md#standing-owner-authorization-2026-12-01)
+covers independently reviewed in-scope runner revisions.
 
 Supply the exact independently reviewed clean entrypoint SHA and the already
 approved patch digest using `-ApprovedEntrypoint` and `-ApprovedPatchSha256`.

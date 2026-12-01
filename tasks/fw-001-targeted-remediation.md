@@ -76,3 +76,18 @@ OS-derived VM/capability identities only on exact configured disk leaves.
 with service ACEs retained. At that point the corrected entrypoint still needed exact owner approval; the standing owner authorization above now covers it and later independently reviewed in-scope revisions. See the [new continuation report](../docs/fw-001-acl-continuation-results.md)
 and [sanitized evidence](../docs/fw-001-acl-continuation-evidence.json).
 All firmware acceptance boxes and strict artifact gates remain unchanged.
+
+## Patched module validation after report ACL repair (2026-12-01)
+
+Windows elevation repaired both report ACLs. The follow-up privacy audit
+passed with the saved original descriptors and preserved file owners. The
+approved patched runner completed one offline jq diagnostic and two fresh
+offline rRTSPServer diagnostics. See the [validation report](../docs/fw-001-patched-validation.md)
+and [sanitized evidence](../docs/fw-001-patched-validation-evidence.json).
+
+The rebuilt libjq still contains legacy `DT_RPATH=/usr/local/lib`. The
+generated Makefile passes it explicitly to the linker. The next jq patch
+requires a new approved digest. The installed RTSP executables match across
+the two diagnostics, and their machine code differs from the official image.
+The full candidate and repeat build, image/packaging checks, checkpoint
+recovery and strict official comparison remain pending.
