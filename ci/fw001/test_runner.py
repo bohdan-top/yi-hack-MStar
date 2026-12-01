@@ -3,10 +3,11 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import subprocess
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 from types import SimpleNamespace
 
 spec = importlib.util.spec_from_file_location("runner", Path(__file__).with_name("run.py"))
@@ -15,6 +16,45 @@ spec.loader.exec_module(runner)
 
 
 class RunnerTests(unittest.TestCase):
+    def test_native_docker_retries_process_and_socket_readiness(self):
+        socket = "unix:///var/run/docker.sock"
+        info = ("docker", "--host", socket, "info", "--format", "{{.DockerRootDir}}")
+        daemon_missing = subprocess.CalledProcessError(1, ("pgrep", "-x", "dockerd"))
+        slow_socket = subprocess.TimeoutExpired(info, 2)
+        with patch.dict(runner.os.environ, clear=True), \
+                patch.object(runner.time, "sleep") as sleep, \
+                patch.object(runner, "call", side_effect=[socket, daemon_missing, "123", slow_socket,
+                                                        "123", "/var/lib/docker"]) as probe:
+            self.assertEqual(runner.wait_for_native_docker(), Path("/var/lib/docker"))
+        self.assertEqual(sleep.call_args_list, [call(1), call(1)])
+        self.assertEqual(probe.call_args_list[1:], [call("pgrep", "-x", "dockerd", timeout=1),
+            call("pgrep", "-x", "dockerd", timeout=1), call(*info, timeout=2),
+            call("pgrep", "-x", "dockerd", timeout=1), call(*info, timeout=2)])
+
+    def test_native_docker_rejects_remote_context_and_host_overrides(self):
+        with patch.dict(runner.os.environ, clear=True), \
+                patch.object(runner, "call", return_value="ssh://somewhere.invalid") as probe:
+            with self.assertRaisesRegex(runner.fw.Blocked, "Native local Docker socket required"):
+                runner.wait_for_native_docker()
+            probe.assert_called_once_with("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+        for override in ("DOCKER_HOST", "DOCKER_CONTEXT"):
+            with self.subTest(override=override), patch.dict(runner.os.environ, {override: "set"}, clear=True), \
+                    patch.object(runner, "call") as probe:
+                with self.assertRaisesRegex(runner.fw.Blocked, "Unset Docker host/context overrides"):
+                    runner.wait_for_native_docker()
+                probe.assert_not_called()
+
+    def test_native_docker_wait_is_bounded(self):
+        socket = "unix:///var/run/docker.sock"
+        daemon_missing = subprocess.CalledProcessError(1, ("pgrep", "-x", "dockerd"))
+        with patch.dict(runner.os.environ, clear=True), \
+                patch.object(runner.time, "sleep") as sleep, \
+                patch.object(runner, "call", side_effect=[socket] + [daemon_missing] * 10) as probe:
+            with self.assertRaisesRegex(runner.fw.Blocked, "Native dockerd did not become ready"):
+                runner.wait_for_native_docker()
+        self.assertEqual(sleep.call_count, 9)
+        self.assertEqual(probe.call_count, 11)
+
     def test_module_diagnostic_is_verified_separately_and_cannot_resume_as_firmware(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

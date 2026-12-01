@@ -41,8 +41,29 @@ def require(ok, message):
     fw.require(ok, message)
 
 
-def call(*args):
-    return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL).strip()
+def call(*args, timeout=None):
+    return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL,
+                                   timeout=timeout).strip()
+
+
+def wait_for_native_docker():
+    require(not os.environ.get("DOCKER_HOST") and not os.environ.get("DOCKER_CONTEXT"),
+            "Unset Docker host/context overrides")
+    socket = "unix:///var/run/docker.sock"
+    require(call("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+            == socket, "Native local Docker socket required")
+    for attempt in range(10):
+        if attempt:
+            time.sleep(1)
+        try:
+            if call("pgrep", "-x", "dockerd", timeout=1):
+                root = call("docker", "--host", socket, "info", "--format", "{{.DockerRootDir}}",
+                            timeout=2)
+                require(root, "Missing Docker data root")
+                return Path(root)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            continue
+    raise fw.Blocked("Native dockerd did not become ready")
 
 
 def atomic_json(path, data):
@@ -223,15 +244,10 @@ def run(args, report):
     require(all(not p.resolve().is_relative_to(ROOT) for p in
                 (args.inputs, args.lock, args.output_root, args.report_dir, args.stage_root)),
             "Private files must be outside repository")
-    require(not os.environ.get("DOCKER_HOST") and not os.environ.get("DOCKER_CONTEXT"),
-            "Unset Docker host/context overrides")
-    require(call("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
-            == "unix:///var/run/docker.sock", "Native local Docker socket required")
     # Reject Docker Desktop/remote data roots: dedicated native dockerd in this distro.
-    require(bool(call("pgrep", "-x", "dockerd")), "Native dockerd is not running")
     rootdev = Path("/").stat().st_dev
     require(call("findmnt", "-n", "-o", "FSTYPE", "/") == "ext4", "Use dedicated ext4 distro")
-    docker_root = Path(call("docker", "info", "--format", "{{.DockerRootDir}}"))
+    docker_root = wait_for_native_docker()
     require(docker_root.is_absolute() and docker_root.is_dir() and
             docker_root.stat().st_dev == rootdev, "Docker data must be on dedicated distro ext4")
     args.stage_root.mkdir(parents=True, exist_ok=True, mode=0o700)

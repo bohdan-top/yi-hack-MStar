@@ -11,8 +11,9 @@ and Administrators. The exact distro/swap VHD leaves additionally permit only
 the OS-verified current WSL VM and Windows-derived worker capability, with
 explicit noninheritable leaf access. Parents and ordinary files retain the
 strict policy. The runner checks disk privacy before it invokes the dedicated
-firmware runner. On a cold start, keep the dedicated WSL session open until its
-native Docker daemon responds to `docker version`, then invoke the wrapper.
+firmware runner. On a cold WSL start, the Linux runner makes up to ten attempts
+to reach the native Docker process and local socket before it stages inputs.
+It leaves WSL and Docker service configuration untouched.
 The [standing owner authorization](../tasks/fw-001-targeted-remediation.md#standing-owner-authorization-2026-12-01)
 covers independently reviewed in-scope runner revisions.
 
