@@ -1,6 +1,6 @@
 # FW-001 — Baseline Firmware Build
 
-- **Status:** In progress — approved derived builder and all 19 inputs retained; actual private preflight and prior public probes passed. Review hardening implemented; new runner approval, full primary/repeat compilation and actual artifact validation pending.
+- **Status:** In progress — approved derived builder and all 19 inputs retained; actual private preflight and prior public probes passed. Review hardening implemented; scoped standing owner authorization covers independently reviewed runner iterations. Remaining report ACL elevation, new primary/repeat compilation and actual artifact validation pending.
 - **Milestone:** 0.1.0
 - **Priority:** P0
 - **Dependencies:** FW-008
