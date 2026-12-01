@@ -1,5 +1,10 @@
 # FW-001 web build follow-up
 
+The later [targeted remediation results](fw-001-targeted-remediation-results.md)
+record the retained-image diagnosis, opt-in fixes, 54 container tests, 36 host
+checks, and the exact execution/privacy approvals still required. No new private
+candidate build or firmware acceptance is claimed by that continuation.
+
 The baseline compilation reached `src/www/compile.www` and stopped because
 `yui-compressor` was missing. The same script also needs `xmllint`. The derived
 builder adds both commands and checks for them before compilation. Its added

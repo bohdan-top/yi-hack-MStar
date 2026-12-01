@@ -15,7 +15,7 @@ Baseline evidence: PR #3 head `57dd25db9a208440023ee6bf2422d41e54eacf03`, [execu
 
 Confirmed static mechanism: `ci/fw008/build-offline.sh` sets umask 077; upstream `scripts/compile.sh` and `scripts/pack_fw.sh` use cp -R; module scripts create files/directories. A synthetic Linux experiment copied a 0755 file to a new path: umask 077 produced 0700, while umask 022 produced 0755. Newly created regular files were 0600 versus 0644. This demonstrates a mechanism, not the cause of every official mode mismatch.
 
-- [ ] On retained primary/repeat and verified official images, report path/type/mode/uid/gid differences separately from content. Correlate mode changes with file origin (stock, static, build, package). Include security-sensitive modes; do not infer intended executable bits from names.
+- [x] On retained primary/repeat and verified official images, report path/type/mode/uid/gid differences separately from content. Correlate mode changes with file origin (stock, static, build, package). Include security-sensitive modes; do not infer intended executable bits from names.
 - [ ] Scope umask 022 to firmware construction inside the private workspace while retaining private staging/output modes (0700 outer directories). Preserve intentionally restrictive upstream modes, symlinks, uid/gid, and isolation. Regression-test cp -R, created directories/files, and the unchanged parent umask. Check actual candidate images and private host staging permissions before claiming remediation complete.
 - [ ] Explain or fix every remaining unexplained mode/content difference without bulk permission normalization.
 
@@ -42,3 +42,15 @@ Static source review: jq 1.8.1 is configured in `src/jq/init.jq`; `compile.jq` c
 ## Initial static execution evidence (2026-12-01)
 
 The mode experiment above ran successfully in a separate Linux environment on synthetic files; it did not use camera firmware, Docker builder, private inputs or real outputs. The jq and RTSP source scripts and static validator were reviewed, but the private ELF files, artifact comparison JSON and actual Windows/WSL builder are not available in this environment. No claim is made that either blocker is fixed. Continue locally with retained evidence before spending another full-build cycle.
+
+## Local remediation continuation (2026-12-01)
+
+The retained local artifacts have now been inspected. See the [results and
+execution blockers](../docs/fw-001-targeted-remediation-results.md) and
+[sanitized evidence](../docs/fw-001-targeted-remediation-evidence.json).
+An opt-in patched-build policy and targeted diagnostic mode are implemented;
+54 Linux/container tests and 36 Windows host checks pass. No new private module
+or firmware compilation has run. Exact new entrypoint/patch approval and repair
+of the confirmed broad Windows private-storage ACL are required. Automatic
+approval review rejected that persistent ACL repair; existing ACLs are unchanged.
+All actual-candidate, repeat and official-equivalence acceptance boxes remain open.

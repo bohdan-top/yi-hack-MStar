@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "date": "2026-12-01",
+  "status": "BLOCKED",
+  "source_sha": "c8582405b2c3c0e3b80219b0e71e21785a482867",
+  "retained_build_entrypoint": "7c0dd5b5d2deda3062496f526cf471aef19b581d",
+  "approved_input_lock_sha256": "ea5cd6e0f4f9635b92eb5a4700cd5d9b70656faa9ac04549a9311a20cd33f73e",
+  "official_reference_sha256": "ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796",
+  "candidate_patch_sha256": "ad570f9deaa91635d0f7914b9a2453ca967df508c33e9acc134f257a6569f0ba",
+  "source_date_epoch": 1790534186,
+  "new_private_module_builds": 0,
+  "new_private_firmware_builds": 0,
+  "downloaded_bytes": 0,
+  "retained_artifacts_and_reports_changed": false,
+  "existing_private_acls_changed": false,
+  "mode_differences_each_vs_official": {
+    "directories_0700_to_0755": 34,
+    "regular_0600_to_0644": 237,
+    "regular_0700_to_0755": 94,
+    "static_origin": 46,
+    "module_build_origin": 316,
+    "packaging_origin": 3,
+    "type_uid_gid_differences": 0,
+    "setuid_setgid_sticky_world_writable_differences": 0
+  },
+  "repeat_data_differences": {
+    "gzip_identical_payloads": 192,
+    "defaults_7z_identical_member_inventory_with_time_differences": 1,
+    "elf_with_compile_time_strings_pending_targeted_proof": 3
+  },
+  "official_data_differences_each": {
+    "total": 204,
+    "gzip_identical_payloads": 192,
+    "defaults_7z_member_mode_and_time_differences": 1,
+    "elf_gnu_build_id_only": 2,
+    "elf_other_differences_pending_acceptance": 9
+  },
+  "tests": {
+    "fw008": {"passed": 20, "skipped": 0, "elapsed_seconds": 4.285},
+    "fw001": {"passed": 34, "skipped": 0, "elapsed_seconds": 1.341},
+    "windows_host": {"passed": 36},
+    "bash_syntax": "PASS",
+    "synthetic_packer_identical_images_and_tgz": true,
+    "scope": "Public synthetic fixtures; tests are not private firmware candidates"
+  },
+  "resources": {
+    "container_cpus": 6,
+    "container_memory_gib": 8,
+    "compilation_jobs": 1,
+    "new_firmware_peak_cpu_ram": "not applicable; no private compilation",
+    "retained_analysis_peak_storage": "not measured"
+  },
+  "execution_blockers": [
+    "EXACT_NEW_ENTRYPOINT_AND_PATCH_APPROVAL_REQUIRED",
+    "PRIVATE_PATH_ACL_REQUIRED",
+    "AUTOMATIC_APPROVAL_REVIEW_REJECTED_EXISTING_ROOT_ACL_REPAIR"
+  ],
+  "remaining_acceptance": [
+    "Targeted jq ELF/provider check",
+    "Two fresh RTSP module builds and machine-code comparison",
+    "New candidate image mode checks",
+    "Full primary/repeat builds and revision-specific checkpoint recovery",
+    "Strict official and repeat artifact equivalence"
+  ],
+  "release_approved": false,
+  "hardware_runtime_tested": false,
+  "flashed": false,
+  "merged": false
+}

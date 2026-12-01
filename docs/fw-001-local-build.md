@@ -1,5 +1,21 @@
 # FW-001 — Windows local baseline runner (full build acceptance pending)
 
+Current remediation status and approval requirements are in the
+[targeted results](fw-001-targeted-remediation-results.md). The host now rejects
+private paths with owners or Allow entries outside the current account, SYSTEM
+and Administrators. This includes selected input/validation files and distro/swap
+storage; parent-directory privacy alone is insufficient. The runner does not
+change ACLs. The retained data root currently requires an approved privacy repair.
+
+After approval of the exact reviewed entrypoint and the separately versioned
+patch digest, use `-ApprovedPatchSha256` to opt into the patched baseline.
+Use `-DiagnosticModule jq` once and `-DiagnosticModule rRTSPServer` twice first;
+each diagnostic call uses a fresh workspace, retains private module diagnostics,
+and explicitly reports that the full firmware build did not run. Omit the module
+option for primary/repeat acceptance only after the targeted checks pass.
+Diagnostics never reuse or satisfy a firmware checkpoint. The original source,
+input lock and cache stay unchanged; source verification runs before patching.
+
 ## Preconditions
 
 Use a dedicated WSL2 distro named FirmwareBuild (or specify -Distro) registered on the selected non-system drive, with ext4.vhdx on that drive and a native Linux Docker daemon whose data root is on the same ext4 filesystem. Do not use Docker Desktop's shared daemon or a remote context. Provision the distro, Docker, Python 3.11+, Git, procps and util-linux using approved versions before running. No installation, global WSL configuration, existing distro migration or Docker service changes are automated. The host runner reads .wslconfig before launching Linux and requires swap=0 or an explicit swapFile beneath DataRoot. It never edits this shared configuration or restarts WSL. A configuration file alone does not prove the running VM has applied it; effective swap placement still needs verification before compilation. Changes and any required shared VM restart need owner approval. The Windows data drive should have at least 40 GiB free (configurable); ext4 and Windows input/output free space are checked too. Allow for staging copies and two independent output sets. No GPU is required.
