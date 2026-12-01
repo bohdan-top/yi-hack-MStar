@@ -84,9 +84,13 @@ for entry in lock["files"]:
 apply_baseline_aliases(root, lock)
 PY
 # No mtd devices, mounts, sudo, camera or network are available. Stock tgz only.
-bash -e scripts/init_sysroot.sh y203c
-check_download /work/unexpected-download
-bash -e scripts/compile.sh
-check_download /work/unexpected-download
-bash -e scripts/pack_fw.sh y203c
-check_download /work/unexpected-download
+# Firmware filesystem modes must not inherit the private staging umask.
+(
+    umask 022
+    bash -e scripts/init_sysroot.sh y203c
+    check_download /work/unexpected-download
+    bash -e scripts/compile.sh
+    check_download /work/unexpected-download
+    bash -e scripts/pack_fw.sh y203c
+    check_download /work/unexpected-download
+)
