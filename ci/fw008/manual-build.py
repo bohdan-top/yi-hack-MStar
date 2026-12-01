@@ -15,6 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 INVENTORY = ROOT / "ci/fw008/input-inventory.json"
 BASE = "c8582405b2c3c0e3b80219b0e71e21785a482867"
+SOURCE_DATE_EPOCH = 1790534186
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -118,6 +119,17 @@ def command(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
+def remediation_policy(approved_digest, source):
+    if approved_digest is None:
+        return None
+    require(source == BASE and DIGEST.fullmatch(approved_digest),
+            "Remediation requires the reviewed baseline and explicit patch digest")
+    require(digest(ROOT / "ci/fw008/remediation.patch") == approved_digest,
+            "Unapproved remediation patch")
+    return {"source_sha": BASE, "patch_sha256": approved_digest,
+            "source_date_epoch": SOURCE_DATE_EPOCH, "build_kind": "patched-baseline"}
+
+
 def docker_args(image, stage, work, cpus=None, memory_gib=None, observation_id=None):
     limits = []
     if cpus is not None:
@@ -208,6 +220,7 @@ def local(args):
     require(hashlib.sha256(raw).hexdigest() == args.approved_lock_sha256, "Lock digest mismatch")
     lock = json.loads(raw)
     validate_lock(lock, args.source)
+    policy = remediation_policy(getattr(args, "approved_patch_sha256", None), args.source)
     with tempfile.TemporaryDirectory(prefix="fw008-", dir=args.temp_root) as temp:
         stage = Path(temp) / "inputs"
         stage.mkdir()
@@ -233,6 +246,10 @@ def local(args):
         shutil.copyfile(ROOT / "ci/fw008/verify-source.py", stage / "verify-source.py")
         shutil.copyfile(ROOT / "ci/fw008/download-guard.sh", stage / "download-guard.sh")
         shutil.copyfile(ROOT / "ci/fw008/baseline_aliases.py", stage / "baseline_aliases.py")
+        if policy:
+            for name in ("remediation.py", "remediation.patch"):
+                shutil.copyfile(ROOT / "ci/fw008" / name, stage / name)
+            (stage / "remediation.json").write_text(json.dumps(policy))
         with (output / "private-build.log").open("wb") as log:
             command(["docker", "load", "--input", str(stage / "builder.tar")],
                     stdout=log, stderr=subprocess.STDOUT)
@@ -256,7 +273,12 @@ def local(args):
             "output_sha256": checksums, "release_approved": False,
             "baseline_archive_aliases": args.source == BASE,
             "requested_cpus": args.cpus, "requested_memory_gib": args.memory_gib, "compilation_jobs": 1,
-            "observation_id": getattr(args, "observation_id", None)
+            "observation_id": getattr(args, "observation_id", None),
+            "patch_sha256": policy["patch_sha256"] if policy else None,
+            "build_kind": "patched-baseline" if policy else "pristine-baseline",
+            "source_date_epoch": policy["source_date_epoch"] if policy else None,
+            "remediation_provenance": [json.loads(line) for line in
+                (work / "remediation-provenance.jsonl").read_text().splitlines()] if policy else []
         }, indent=2) + "\n")
         print("Full local build produced private outputs; NOT release-approved.")
 
@@ -270,6 +292,7 @@ def main():
     parser.add_argument("--inputs", type=Path)
     parser.add_argument("--approved-lock-sha256")
     parser.add_argument("--approved-entrypoint")
+    parser.add_argument("--approved-patch-sha256")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--temp-root", type=Path)
     parser.add_argument("--cpus", type=int)

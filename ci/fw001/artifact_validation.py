@@ -1,5 +1,5 @@
 """Private, read-only comparison of actual baseline artifacts."""
-import argparse, hashlib, json, stat, struct, sys, tarfile, tempfile, time
+import argparse, hashlib, json, stat, struct, sys, tarfile, tempfile, time, zlib
 from pathlib import Path
 import image_filesystem as fs
 from image_structure import CANDIDATE_LIMITS
@@ -176,6 +176,25 @@ def metadata_equal(left,right):
         return False
 
 
+def content_classification(left, right):
+    """Diagnostic categories only; explained() still enforces the acceptance policy."""
+    if left == right:
+        return 'identical'
+    if left.startswith(b'\x1f\x8b') and right.startswith(b'\x1f\x8b'):
+        def payload(data):
+            decoder = zlib.decompressobj(31)
+            body = decoder.decompress(data, 16 * 1024 * 1024 + 1)
+            if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+                raise ValueError('Unsupported or oversized diagnostic gzip')
+            return body
+        try:
+            if payload(left) == payload(right):
+                return 'gzip_metadata_only'
+        except (ValueError, zlib.error):
+            pass
+    return 'gnu_build_id_only' if metadata_equal(left, right) else 'different_bytes'
+
+
 def difference(left,right):
     rows=[]
     for image in CANDIDATE_LIMITS:
@@ -187,6 +206,14 @@ def difference(left,right):
             elif a[path]['mtime'] != b[path]['mtime']: change='mtime_only'
             else: continue
             row=dict(image=image,path=path,change=change)
+            if path in a and path in b:
+                row['changed_fields']=[field for field in ('mode','uid','gid','mtime','data')
+                                       if a[path][field]!=b[path][field]]
+                if stat.S_IFMT(a[path]['mode'])!=stat.S_IFMT(b[path]['mode']):
+                    row['changed_fields'].append('type')
+                for label,entry in (('left',a[path]),('right',b[path])):
+                    row[label+'_metadata']={field:entry[field] for field in ('mode','uid','gid','mtime')}
+                row['content_classification']=content_classification(a[path]['data'],b[path]['data'])
             if change=='content_or_metadata':
                 row.update(left_sha256=signature(a[path])[-1],right_sha256=signature(b[path])[-1],
                     metadata_equal=signature(a[path])[:3]==signature(b[path])[:3],
@@ -373,6 +400,7 @@ def main():
     ap.add_argument('--reference',type=Path,required=True);ap.add_argument('--report',type=Path,required=True)
     ap.add_argument('--reference-archive',type=Path)
     ap.add_argument('--lock',type=Path);ap.add_argument('--approved-entrypoint');ap.add_argument('--approved-lock-sha256')
+    ap.add_argument('--approved-patch-sha256')
     ap.add_argument('--cpus',type=int,default=1);ap.add_argument('--memory-gib',type=int,default=8)
     args=ap.parse_args();started=time.monotonic(); primary=tree(args.primary); ref=tree(args.reference)
     provenance=None
@@ -387,6 +415,8 @@ def main():
         lock=json.loads(raw);runner.fw.validate_lock(lock,runner.fw.BASE)
         key=dict(entrypoint=args.approved_entrypoint,source=runner.fw.BASE,lock=args.approved_lock_sha256,
                  image=lock['image_id'],cpus=args.cpus,memory_gib=args.memory_gib)
+        policy=runner.fw.remediation_policy(args.approved_patch_sha256,runner.fw.BASE)
+        if policy:key['patch']=policy['patch_sha256']
         runner.require(args.repeat is not None and args.primary.resolve()!=args.repeat.resolve(),'Independent output directories required')
         provenance=dict(key=key,primary_sha256=runner.verify_outputs(args.primary,key),repeat_sha256=runner.verify_outputs(args.repeat,key))
     if args.reference_archive:

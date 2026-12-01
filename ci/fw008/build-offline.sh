@@ -63,6 +63,10 @@ GUARD
 fi
 tar -xf /inputs/source.tar -C /work/source
 python3 /inputs/verify-source.py
+if [[ -f /inputs/remediation.json ]]; then
+    export SOURCE_DATE_EPOCH=1790534186 TZ=UTC LC_ALL=C
+    python3 /inputs/remediation.py apply /work/source
+fi
 cd /work/source
 # Stage only verified files; reject collisions and symlink destinations.
 PYTHONPATH=/inputs python3 -B - <<'PY'

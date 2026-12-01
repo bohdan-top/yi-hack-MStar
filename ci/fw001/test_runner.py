@@ -50,6 +50,16 @@ class RunnerTests(unittest.TestCase):
                 "release_approved": False, "observation_id": "d" * 32})
             self.assertEqual(runner.verify_outputs(root, key), hashes)
             with self.assertRaises(runner.fw.Blocked):
+                runner.verify_outputs(root, {**key, "patch": "e" * 64})
+            patched_metadata = json.loads((root / "metadata.json").read_text())
+            patched_metadata["patch_sha256"] = "e" * 64
+            runner.atomic_json(root / "metadata.json", patched_metadata)
+            self.assertEqual(runner.verify_outputs(root, {**key, "patch": "e" * 64}), hashes)
+            with self.assertRaises(runner.fw.Blocked):
+                runner.verify_outputs(root, key)
+            del patched_metadata["patch_sha256"]
+            runner.atomic_json(root / "metadata.json", patched_metadata)
+            with self.assertRaises(runner.fw.Blocked):
                 runner.verify_outputs(root, {**key, "cpus": 4})
             checkpoint = root / "checkpoint.json"
             # The fixture directory is selected through a task-owned primary name.

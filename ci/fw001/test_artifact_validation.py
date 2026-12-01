@@ -1,5 +1,6 @@
 import copy
 import importlib.util
+import gzip
 from pathlib import Path
 import struct
 import unittest
@@ -74,6 +75,22 @@ def fixture_trees(**kwargs):
 
 
 class ValidationTests(unittest.TestCase):
+    def test_diagnostics_split_modes_ownership_and_content_without_waiving_gzip(self):
+        a = fixture_trees()
+        b = copy.deepcopy(a)
+        a['home_y203c']['yi-hack/www/test.gz'] = entry(gzip.compress(b'payload', mtime=1), 0o100600)
+        b['home_y203c']['yi-hack/www/test.gz'] = entry(gzip.compress(b'payload', mtime=2), 0o100644)
+        b['home_y203c']['yi-hack/www/test.gz']['uid'] = 7
+        rows = v.difference(a, b)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['changed_fields'], ['mode', 'uid', 'data'])
+        self.assertEqual(rows[0]['content_classification'], 'gzip_metadata_only')
+        self.assertFalse(v.explained(rows))
+        for data in (gzip.compress(b'changed', mtime=2), b'\x1f\x8bbroken',
+                     gzip.compress(b'payload', mtime=2) + b'trailing'):
+            self.assertEqual(v.content_classification(a['home_y203c']['yi-hack/www/test.gz']['data'], data),
+                             'different_bytes')
+
     def test_version_requirements_must_be_supplied_by_selected_provider(self):
         trees=fixture_trees()
         self.assertTrue(v.abi(trees)['passed'])

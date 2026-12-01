@@ -11,6 +11,7 @@ param(
     [string]$LinuxStageRoot = '/var/tmp/fw001',
     [string]$ApprovedLockSha256,
     [string]$ApprovedEntrypoint,
+    [string]$ApprovedPatchSha256,
     [string]$OfficialReferenceArchive,
     [string]$ReferenceDirectory,
     [string]$PrimaryOutput,
@@ -108,6 +109,7 @@ try {
             '--approved-lock-sha256',$ApprovedLockSha256,'--cpus',"$CpuLimit",'--memory-gib',"$MemoryGB")
     }
     if ($Clean) { $argsList += '--clean' }
+    if ($ApprovedPatchSha256) { $argsList += @('--approved-patch-sha256', $ApprovedPatchSha256) }
     if ($PreflightOnly) { $argsList += '--preflight-only' }
     & wsl.exe --distribution $Distro --exec @argsList 2>&1 | ForEach-Object {
         $line = $_.ToString()

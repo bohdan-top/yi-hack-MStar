@@ -82,6 +82,7 @@ def verify_outputs(folder, key):
             and data["builder_image"] == key["image"]
             and data["requested_cpus"] == key["cpus"]
             and data["requested_memory_gib"] == key["memory_gib"]
+            and data.get("patch_sha256") == key.get("patch")
             and data["release_approved"] is False, "Output provenance mismatch")
     hashes = {}
     for name in NAMES:
@@ -195,6 +196,7 @@ def run(args, report):
     require(hashlib.sha256(raw).hexdigest() == args.approved_lock_sha256, "Lock digest mismatch")
     lock = json.loads(raw)
     fw.validate_lock(lock, fw.BASE)
+    policy = fw.remediation_policy(getattr(args, "approved_patch_sha256", None), fw.BASE)
     require(all(not p.resolve().is_relative_to(ROOT) for p in
                 (args.inputs, args.lock, args.output_root, args.report_dir, args.stage_root)),
             "Private files must be outside repository")
@@ -230,6 +232,9 @@ def run(args, report):
                              "docker": call("docker", "version", "--format", "{{.Server.Version}}")}
     key = {"entrypoint": actual, "source": fw.BASE, "lock": args.approved_lock_sha256,
            "image": lock["image_id"], "cpus": args.cpus, "memory_gib": args.memory_gib}
+    if policy:
+        key["patch"] = policy["patch_sha256"]
+        report["build_policy"] = policy
     report["revisions"] = {"source": fw.BASE, "entrypoint": actual, "workflow": None}
     key_id = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
     checkpoint = args.stage_root / ("checkpoint-" + key_id + ".json")
@@ -260,6 +265,8 @@ def run(args, report):
                       "--lock", str(args.lock), "--approved-lock-sha256", args.approved_lock_sha256,
                       "--approved-entrypoint", actual, "--temp-root", str(args.stage_root),
                       "--cpus", str(args.cpus), "--memory-gib", str(args.memory_gib)]
+            if policy:
+                shared += ["--approved-patch-sha256", policy["patch_sha256"]]
             stage("FW-008 private preflight", lambda: subprocess.run(
                 shared + ["--mode", "preflight"], check=True))
             if args.preflight_only:
@@ -327,6 +334,7 @@ def main():
     parser.add_argument("--reference-archive", type=Path)
     parser.add_argument("--clean", action="store_true")
     parser.add_argument("--preflight-only", action="store_true")
+    parser.add_argument("--approved-patch-sha256")
     args = parser.parse_args()
     report = {"status": "BLOCKED", "stages": [], "requested_cpus": args.cpus,
               "requested_memory_gib": args.memory_gib, "verified_local_inputs": 0,
