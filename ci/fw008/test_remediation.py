@@ -1,8 +1,10 @@
 import hashlib
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import remediation as r
@@ -13,6 +15,62 @@ spec.loader.exec_module(build)
 
 
 class RemediationTests(unittest.TestCase):
+    def test_build_identity_distinguishes_pristine_patched_and_reviewed_fork(self):
+        token = hashlib.sha256(Path(__file__).with_name('remediation.patch').read_bytes()).hexdigest()
+        policy = build.remediation_policy(token, build.BASE)
+        for source, selected, kind in ((build.BASE, None, 'pristine-baseline'),
+                                       (build.BASE, policy, 'patched-baseline'),
+                                       ('a' * 40, None, 'reviewed-fork')):
+            with self.subTest(kind=kind):
+                result = build.build_identity(source, selected)
+                self.assertEqual(result['source_sha'], source)
+                self.assertEqual(result['build_kind'], kind)
+                self.assertEqual(result['patch_sha256'], token if selected else None)
+                self.assertEqual(result['source_date_epoch'], r.EPOCH if selected else None)
+
+    @unittest.skipUnless(all(shutil.which(x) for x in ('mkfs.jffs2', '7za', 'rsync',
+                         'arm-linux-gnueabihf-gcc', 'arm-linux-gnueabihf-strip', 'patch')),
+                         'Pinned builder tools required')
+    def test_patched_packer_is_deterministic_with_different_input_mtimes(self):
+        root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp)
+            outputs = []
+            for attempt, timestamp in enumerate((1700000000, 1700100000)):
+                target = parent / str(attempt)
+                for folder in ('scripts', 'sysroot/y203c/home/app/audio_file/us',
+                               'sysroot/y203c/rootfs/ext/bin', 'build/rootfs', 'build/home/yi-hack/etc'):
+                    (target / folder).mkdir(parents=True, exist_ok=True)
+                for name in ('scripts/common.sh', 'scripts/pack_fw.sh'):
+                    (target / name).write_bytes(subprocess.check_output(['git', '-c', 'safe.directory=*',
+                        '-C', str(root), 'show', build.BASE + ':' + name]))
+                patch_text = Path(__file__).with_name('remediation.patch').read_text()
+                packer_patch = '--- a/scripts/pack_fw.sh\n' + patch_text.split('--- a/scripts/pack_fw.sh\n', 1)[1]
+                subprocess.run(['patch', '--batch', '--fuzz=0', '-p1'], input=packer_patch,
+                               text=True, cwd=target, capture_output=True, check=True)
+                for name, body in [('VERSION', '0.5.8\n'), ('sysroot/y203c/home/app/init.sh', '#!/bin/sh\n'),
+                                   ('sysroot/y203c/home/app/audio_file/us/test.aac', 'audio'),
+                                   ('build/rootfs/test', 'fixture'), ('build/home/yi-hack/etc/system.conf', 'SETTING=yes\n')]:
+                    (target / name).write_text(body)
+                restricted = target / 'build/home/yi-hack/etc/system.conf'
+                restricted.chmod(0o600)
+                subprocess.run(['arm-linux-gnueabihf-gcc', '-x', 'c', '-', '-o',
+                                str(target / 'sysroot/y203c/rootfs/ext/bin/iwconfig')],
+                               input='int main(void) { return 0; }\n', text=True, check=True)
+                for path in target.rglob('*'):
+                    os.utime(path, (timestamp, timestamp))
+                subprocess.run(['bash', 'scripts/pack_fw.sh', 'y203c'], cwd=target,
+                               env={**os.environ, 'SOURCE_DATE_EPOCH': str(r.EPOCH), 'TZ': 'UTC', 'LC_ALL': 'C'},
+                               capture_output=True, check=True, timeout=60)
+                sys.path.insert(0, str(root / 'ci/fw001'))
+                import image_filesystem
+                tree, _ = image_filesystem.read_tree(target / 'out/y203c/home_y203c', 12779520)
+                self.assertEqual(tree['yi-hack/etc/system.conf']['mode'] & 0o7777, 0o600)
+                self.assertTrue(all(entry['uid'] == entry['gid'] == 0 for entry in tree.values()))
+                outputs.append({p.name: p.read_bytes() for p in (target / 'out/y203c').iterdir()})
+            self.assertEqual(set(outputs[0]), {'home_y203c', 'sys_y203c', 'y203c_0.5.8.tgz'})
+            self.assertEqual(outputs[0], outputs[1])
+
     def test_patch_requires_exact_separate_approval_and_pinned_baseline(self):
         digest = hashlib.sha256(Path(__file__).with_name('remediation.patch').read_bytes()).hexdigest()
         self.assertIsNone(build.remediation_policy(None, build.BASE))

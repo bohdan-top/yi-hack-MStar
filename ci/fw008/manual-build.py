@@ -130,6 +130,14 @@ def remediation_policy(approved_digest, source):
             "source_date_epoch": SOURCE_DATE_EPOCH, "build_kind": "patched-baseline"}
 
 
+def build_identity(source, policy):
+    return {"source_sha": source,
+            "build_kind": ("patched-baseline" if policy else
+                           "pristine-baseline" if source == BASE else "reviewed-fork"),
+            "patch_sha256": policy["patch_sha256"] if policy else None,
+            "source_date_epoch": policy["source_date_epoch"] if policy else None}
+
+
 def docker_args(image, stage, work, cpus=None, memory_gib=None, observation_id=None):
     limits = []
     if cpus is not None:
@@ -267,16 +275,13 @@ def local(args):
             checksums[p.name] = digest(dest)
         entrypoint = actual
         (output / "metadata.json").write_text(json.dumps({
-            "target": "y203c", "source_sha": args.source, "entrypoint_sha": entrypoint,
+            "target": "y203c", **build_identity(args.source, policy), "entrypoint_sha": entrypoint,
             "workflow_sha": None, "lock_sha256": args.approved_lock_sha256,
             "submodules": lock["submodules"], "builder_image": lock["image_id"],
             "output_sha256": checksums, "release_approved": False,
             "baseline_archive_aliases": args.source == BASE,
             "requested_cpus": args.cpus, "requested_memory_gib": args.memory_gib, "compilation_jobs": 1,
             "observation_id": getattr(args, "observation_id", None),
-            "patch_sha256": policy["patch_sha256"] if policy else None,
-            "build_kind": "patched-baseline" if policy else "pristine-baseline",
-            "source_date_epoch": policy["source_date_epoch"] if policy else None,
             "remediation_provenance": [json.loads(line) for line in
                 (work / "remediation-provenance.jsonl").read_text().splitlines()] if policy else []
         }, indent=2) + "\n")
