@@ -1,6 +1,6 @@
 {
   "reference_sha256": "ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796",
-  "local_profile_patch_sha256": "fb33b57560ece20d736bded15a780293f0cc328ca67647a2e7430d6995c1a895",
+  "local_profile_patch_sha256": "f4067a4f545e35567da260365192951c68a10ee11ec667c2f63eea221c77d715",
   "files": [
     {
       "image": "home_y203c",
@@ -77,7 +77,7 @@
         33261,
         0,
         0,
-        "09f4378be36a3e16d79952371719f0303733c066178f1327e59daa1da84e4fdf"
+        "fc22aecaff65a0086362b7ca9665364e47ac23b86e6148afc5f317c1e7b99378"
       ],
       "reference": [
         33261,
@@ -85,7 +85,7 @@
         0,
         "510b74f02114460b9fd863b30aa3ce63d5206834de10c1e3562a1fc4284b4f7c"
       ],
-      "reason": "require_digest_authentication_for_tcp_viewing"
+      "reason": "enforce_digest_tcp_only_and_backport_tcp_session_lifetime_fixes"
     },
     {
       "image": "home_y203c",
@@ -128,7 +128,7 @@
         33216,
         0,
         0,
-        "238c4e80fe06655d1c4867ae2b0381a93a79cb668d34982fdd00e101c45c1288"
+        "f8705ad95b7fe7de1f065c0cac50c74ad55bb09f6114c82b4c6906b023a2ce12"
       ],
       "reference": [
         33261,
@@ -136,7 +136,7 @@
         0,
         "e44a810142ef87c2a3237e208982cd22c2bfaab006162af7a07677e744fbac49"
       ],
-      "reason": "normalize_legacy_config_and_parse_data_only_rtsp_provisioning"
+      "reason": "confine_sensitive_temporary_configuration_and_fix_rtsp_port"
     },
     {
       "image": "home_y203c",
@@ -174,7 +174,7 @@
         33216,
         0,
         0,
-        "f34ee5395f11ae10cc55f721a9b918b7c1f537b4613c033c69eee21a2a024400"
+        "7ddb60dd54e2086e319a3a4a09e730b4ba4c0b698868f08452f322d8fced8cf0"
       ],
       "reference": [
         33261,
@@ -182,7 +182,7 @@
         0,
         "d62b5dc0737f979c9702ad53b5329eecba464c8d34374cbe7826e9205d013d4f"
       ],
-      "reason": "allow_only_motion_recorder_and_authenticated_rtsp"
+      "reason": "require_authenticated_standard_rtsp_on_tcp_554_and_limit_services"
     },
     {
       "image": "home_y203c",
@@ -225,7 +225,7 @@
         33216,
         0,
         0,
-        "838f00fb67aa5e770d1eabbed6f4137ce0e6d820f6aad7fe7315508cb0fca958"
+        "0fb7b85fcb53e9f365246f816863b72d7868373d6400b7caa238ebdba91cb8fe"
       ],
       "reference": [
         33261,
@@ -233,7 +233,7 @@
         0,
         "f845101333534faa733c0772160b48c2bde1d58f2ebbc555084a58dd8790f1d7"
       ],
-      "reason": "restart_only_the_provisioned_rtsp_service"
+      "reason": "supervise_only_rtsp_on_the_fixed_tcp_port"
     },
     {
       "image": "home_y203c",
@@ -251,6 +251,23 @@
         "6a830cde502501692af1b9b32dffce0f9f5dd5c46b03d3034c5cab82de1c7a4f"
       ],
       "reason": "use_trusted_camera_segment_dhcp_without_legacy_overrides"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/www/cgi-bin/fw_upgrade.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "9ea17ccc9f449f31e5a2492b2ffc5d3d877d2f709240e2f01778bb93cb9a1208"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "5458ae7d2fc8449d6f48c476ba3ea8c4f260b4e479aaee06c2ca4d043a48e651"
+      ],
+      "reason": "disable_web_upgrade_download_staging_and_configuration_backup"
     },
     {
       "image": "sys_y203c",
