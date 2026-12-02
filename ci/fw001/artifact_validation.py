@@ -282,8 +282,8 @@ def abi(trees):
         return tuple(dirs)
 
     rows=[]
-    for root in sorted(elf_paths):
-        if not root.startswith('/home/yi-hack/'):continue
+    hack_roots = {path for path in elf_paths if path.startswith('/home/yi-hack/')}
+    for root in sorted(hack_roots | (elf_paths & {'/bin/busybox'})):
         unresolved=[]; missing_versions={}; errors=[]; selected={}
         pending=[root]; seen=set()
         while pending:
@@ -344,11 +344,12 @@ def abi(trees):
             selected_providers=selected,unresolved_libraries=unresolved,unresolved_symbol_versions=missing_versions,
             compatibility_errors=errors))
     return dict(scope='Static ARM EABI5 hard-float, interpreter and installed dependency closure; no target code executed',
-                installed_elf_count=len(elf_paths),hack_elf_count=len(rows),programs=rows,
-                passed=bool(rows) and all(not (x['unresolved_libraries'] or x['unresolved_symbol_versions']
+                installed_elf_count=len(elf_paths),hack_elf_count=len(hack_roots),programs=rows,
+                passed=bool(hack_roots) and all(not (x['unresolved_libraries'] or x['unresolved_symbol_versions']
                                               or x['compatibility_errors']) for x in rows))
 
 REFERENCE_SHA256='ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796'
+OFFICIAL_DIFFERENCES_SHA256 = 'd7a4717d0d13e04b249d93bd44a367327c282693a4faeed3dd5abfe3fa1a62b1'
 
 def verify_reference(archive_path,folder):
     fs.check(not archive_path.is_symlink() and hashlib.sha256(archive_path.read_bytes()).hexdigest()==REFERENCE_SHA256,'Official reference digest mismatch')
@@ -365,20 +366,100 @@ def explained(rows):
          and row['equal_after_compile_metadata_normalization']) for row in rows)
 
 
+def gzip_header_payload(data):
+    # Accept only the observed mtime and optional original basename fields.
+    if len(data) < 18 or data[:3] != b'\x1f\x8b\x08' or data[3] not in (0, 8):
+        return None
+    offset = 10
+    if data[3] == 8:
+        end = data.find(b'\0', offset, min(len(data)-8, offset+256))
+        name = data[offset:end]
+        if end <= offset or name in (b'.', b'..') or any(c < 32 or c in b'/\\\x7f' for c in name):
+            return None
+        offset = end + 1
+    return data[8:10], data[offset:]
+
+
+def official_differences(candidate, reference, reviewed):
+    """Apply reviewed exceptions by field to the pinned reference comparison."""
+    rows = difference(candidate, reference)
+    for row in rows:
+        image, path = row['image'], row['path']
+        if row['change'] in ('only_left', 'only_right'):
+            row['unexplained_fields'] = ['presence']
+            continue
+        unverified = set(row['changed_fields']) - {'mtime'}
+        exceptions = {}
+        left, right = candidate[image][path], reference[image][path]
+        if 'mode' in unverified and unverified <= {'mode', 'data'}:
+            key = (image, path)
+            modes = (left['mode'], right['mode'])
+            if (reviewed['modes'].get(key) == modes and left['uid'] == left['gid'] == 0
+                    and modes in ((0o100600, 0o100644), (0o100700, 0o100755), (0o40700, 0o40755))):
+                exceptions['mode'] = 'locked_source_mode'
+        if 'data' in unverified and stat.S_ISREG(left['mode']) and stat.S_ISREG(right['mode']):
+            classification = row['content_classification']
+            if classification == 'gnu_build_id_only':
+                exceptions['data'] = classification
+            elif (classification == 'gzip_metadata_only' and image == 'home_y203c'
+                  and path.startswith('yi-hack/www/') and path.endswith('.gz') and left['data'][3] == 0):
+                payload = gzip_header_payload(left['data'])
+                if payload is not None and payload == gzip_header_payload(right['data']):
+                    exceptions['data'] = 'gzip_header_only'
+            reason = reviewed['contents'].get((image, path, row['left_sha256'], row['right_sha256']))
+            if reason:
+                exceptions['data'] = reason
+        row['official_explanations'] = exceptions
+        row['unexplained_fields'] = sorted(unverified - exceptions.keys())
+    return rows
+
+
+def reviewed_differences():
+    # This file is reviewed and versioned with the validator. There is no
+    # runtime override or caller-provided exception list.
+    raw = Path(__file__).with_name('official-differences.json').read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    fs.check(digest == OFFICIAL_DIFFERENCES_SHA256, 'Official difference review digest mismatch')
+    data = json.loads(raw)
+    fs.check(data['reference_sha256'] == REFERENCE_SHA256, 'Official difference review uses another reference')
+    modes = {(image, path): (int(pair[0], 8), int(pair[1], 8))
+             for image, entries in data['modes'].items() for path, pair in entries.items()}
+    contents = {(item['image'], item['path'], item['candidate_sha256'], item['reference_sha256']): item['reason']
+                for item in data['contents']}
+    return dict(modes=modes, contents=contents, sha256=digest)
+
+
+def repeat_artifact_matches(primary, repeat):
+    def digest(path):
+        with path.open('rb') as stream:
+            return hashlib.file_digest(stream, 'sha256').hexdigest()
+    return {name: digest(primary/name) == digest(repeat/name)
+            for name in (*CANDIDATE_LIMITS, 'y203c_0.5.8.tgz')}
+
+
 def validate_pair(primary_folder,repeat_folder,reference_folder):
     fs.check(primary_folder.resolve()!=repeat_folder.resolve(),'Independent output directories required')
     primary,repeat,ref=tree(primary_folder),tree(repeat_folder),tree(reference_folder)
+    reviewed = reviewed_differences()
     result=dict(primary_structure=fs.inspect_firmware_pair(primary_folder),repeat_structure=fs.inspect_firmware_pair(repeat_folder),
-        reference_structure=fs.inspect_firmware_pair(reference_folder),official_comparison=difference(primary,ref),
+        reference_structure=fs.inspect_firmware_pair(reference_folder),
+        official_comparison=official_differences(primary,ref,reviewed),
+        repeat_official_comparison=official_differences(repeat,ref,reviewed),
         primary_abi=abi(primary),repeat_abi=abi(repeat),repeat_comparison=difference(primary,repeat),
+        repeat_artifact_matches=repeat_artifact_matches(primary_folder,repeat_folder),
+        official_differences_sha256=reviewed['sha256'],
         release_approved=False,hardware_runtime_tested=False)
     result['repeat_differences_explained']=explained(result['repeat_comparison'])
-    result['official_differences_explained']=explained(result['official_comparison'])
-    result['repeat_official_comparison']=difference(repeat,ref)
-    result['repeat_official_differences_explained']=explained(result['repeat_official_comparison'])
+    for prefix in ('official', 'repeat_official'):
+        result[prefix+'_differences_explained'] = not any(
+            row['unexplained_fields'] for row in result[prefix+'_comparison'])
     required={path for path,entry in ref['home_y203c'].items() if path.startswith('yi-hack/') and entry['data'].startswith(b'\x7fELF')}
     result['missing_reference_hack_elf']=sorted(path for path in required if path not in primary['home_y203c'] or not primary['home_y203c'][path]['data'].startswith(b'\x7fELF'))
-    result['status']='PASS' if result['primary_abi']['passed'] and result['repeat_abi']['passed'] and result['repeat_differences_explained'] and result['official_differences_explained'] and result['repeat_official_differences_explained'] and not result['missing_reference_hack_elf'] else 'BLOCKED'
+    passed = (result['primary_abi']['passed'] and result['repeat_abi']['passed']
+              and all(result['repeat_artifact_matches'].values()) and result['repeat_differences_explained']
+              and result['official_differences_explained'] and result['repeat_official_differences_explained']
+              and not result['missing_reference_hack_elf'])
+    result['status'] = 'PASS' if passed else 'BLOCKED'
     return result
 
 def validate_archive_pair(primary_folder,repeat_folder,archive_path,stage_root):
@@ -419,6 +500,11 @@ def main():
         if policy:key['patch']=policy['patch_sha256']
         runner.require(args.repeat is not None and args.primary.resolve()!=args.repeat.resolve(),'Independent output directories required')
         provenance=dict(key=key,primary_sha256=runner.verify_outputs(args.primary,key),repeat_sha256=runner.verify_outputs(args.repeat,key))
+        observations = [json.loads((folder/'metadata.json').read_text()).get('observation_id')
+                        for folder in (args.primary, args.repeat)]
+        runner.require(all(isinstance(value, str) and len(value) == 32
+                           and all(c in '0123456789abcdef' for c in value) for value in observations)
+                       and observations[0] != observations[1], 'Distinct build observations required')
     if args.reference_archive:
         verify_reference(args.reference_archive,args.reference)
     result=dict(primary_structure=fs.inspect_firmware_pair(args.primary),

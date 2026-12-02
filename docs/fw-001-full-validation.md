@@ -1,8 +1,9 @@
 # FW-001 full build verification
 
-**Firmware acceptance remains blocked by the pinned official comparison.**
 Two independent offline builds of the patched y203c baseline produced
-byte-identical JFFS2 images and update archives.
+byte-identical JFFS2 images and update archives. The original validator blocked
+both on differences from the official release. The retained pair passed the
+[revised equivalence checks](#revalidation-under-the-revised-criteria).
 
 ## Executable revisions and approved inputs
 
@@ -84,12 +85,11 @@ command lines per run. Both installed diagnostics and both final candidates
 have the same rRTSPServer hash. The official `.text` has the same length and
 differs at 2,217 byte offsets. The `.rodata` size also differs. The retained
 disassembly and prior compile-clock evidence show that timestamp-dependent
-constants and linked addresses affected the earlier local builds. The exact
-publisher build environment and the complete causes of its code differences
-remain unverified.
+constants and linked addresses affected the earlier local builds. The
+revalidation below resolves the remaining operands from the retained files.
 
 Each candidate differs from the official image at 873 paths. 552 differ only
-by mtime. The gate rejects 318 paths. Field counts overlap.
+by mtime. The original gate rejected 318 paths. Field counts overlap.
 
 - Of 204 content differences, 192 are gzip header differences with identical
   deflate bytes and trailers. These cover 162 ONVIF assets and 30 other web
@@ -106,13 +106,13 @@ by mtime. The gate rejects 318 paths. Field counts overlap.
 
 The digest-verified official libjq includes legacy `DT_RPATH` with
 `/usr/local/lib`. Both candidates remove that tag and pass the static loader
-gate. The official archive comparison rejects the changed dynamic data even
+gate. The original official archive comparison rejected the changed dynamic data even
 after the permitted GNU build-ID handling. An independent synthetic check of
 the unchanged validator reproduced both outcomes. The official bytes fail ABI
 and the corrected bytes fail official equivalence. A separately authorized,
 independently verified ABI-compliant reference or revised comparison scope is
-required to resolve that conflict. The documented mode, content and metadata
-differences also remain subject to the applicable comparison criteria.
+required to resolve that conflict. The owner subsequently revised the
+comparison scope and retained the official archive and the candidate ABI gate.
 
 ## Host and resource measurements
 
@@ -136,3 +136,72 @@ four retained private inputs and 15 digest-verified public cache entries with
 zero downloaded bytes. Those cache entries came from the already approved local
 input set. The cleanup check found zero disposable ext4 workspaces or Windows
 cache-input fixtures after the run.
+
+## Revalidation under the revised criteria
+
+The candidates retain the original build revision and patch recorded above.
+Read-only revalidation checked their approved lock and build metadata, both
+distinct container observation IDs, the saved resource and isolation evidence,
+the complete archive and raw images, and the same pinned official archive.
+Both comparisons reported 873 differing paths and zero unexplained fields.
+Both passed JFFS2 integrity, target and version checks, partition limits,
+archive verification and the static ABI check for all 34 installed hack ELFs
+and rootfs BusyBox. All three raw artifact hashes still matched across the pair.
+
+The validator binds the [difference ledger](../ci/fw001/official-differences.json)
+to the pinned reference and checks and reports the ledger's SHA-256. It treats
+each field separately. A verified mode transition cannot hide a byte change.
+A verified content pair cannot hide an ownership, mode, type or symlink change.
+Candidate gzip headers omit the original name. The 192 accepted gzip pairs
+have identical deflate bytes, trailers, extra flags and OS fields. Three
+ELFs differ only in validated GNU build IDs. The other nine content pairs are
+bound to both file digests at the exact image and path.
+
+### Permissions and defaults archive
+
+The review matched all 289 permission changes to entries in the digest-verified
+source archive and checked the candidate and reference types and ownership.
+They remove group and other read or execute bits from root-owned entries and
+preserve owner access, write permissions and special bits. The two rootfs init
+scripts remain executable by the boot user. The installed account database has
+one UID/GID 0 account and the boot scripts start HTTP and Dropbear without a UID
+change. The only direct consumers of the affected rootfs `libutil` are
+Dropbear and its SFTP subsystem. Both use the installed account. The review
+covered the shipped boot and account configuration.
+
+7-Zip independently verified the bytes of all 13 files and the identity and
+type of all three directories in `defaults.7z`. The 13 file attributes change
+from `0644` to `0600`, all three directory modes stay `0755`, and the 16 member
+mtimes differ. The exact candidate archive and the repeat archive match.
+
+### Executable differences
+
+| Component | Changed `.text` bytes | Explanation and check |
+| --- | ---: | --- |
+| avimake | 0 | Identical machine code. After GNU build-ID handling, the source-backed compile clock is the only content change. |
+| ONVIF notification server | 181 | One isolated ONVIF module diagnostic replayed the publisher checkout path. The full ELF matched the pinned official ELF after validated build-ID handling. JSON-C assertion filename strings account for the layout change. |
+| ONVIF service | 79 | The same diagnostic reproduced the full ELF after validated build-ID handling. |
+| rRTSPServer | 2,217 | GNU ARM disassembly from retained symbols identified addresses of FDK clocks, strings, static lookup tables and relocated sections. The two remaining changed `MOVW` immediates are overwritten on both outcomes of the following Thumb conditional block before use. |
+| libjq | 4,149 | The reviewed RPATH removal shifts the layout. 4,074 changed bytes encode ARM or Thumb branches to the same imported symbols through the PLT. Another 75 encode PC-relative references to the relocated GOT. `.rodata`, dependency declarations and SONAME match. The candidate passes the loader gate. |
+| mDNS | 148 | Literal addresses move with an embedded build-prefix PID directory. Both default PID directories are absent from the shipped root. The daemon attempts the write and continues discovery regardless of its result. The launch still uses the explicit `/tmp/mdns.d` service path. |
+| SFTP | 68 | Address literals move with the compile-prefix suffix on a default PATH. The string belongs to the linked `subprocess()` helper, which the shipped SFTP handler does not call. The target provider closure passes. |
+| BusyBox | 2,940 | All changed bytes encode pointers to read-only data moved one byte by the build banner. The two files have matching ARM flags, target interpreter, dependency versions and provider closure. The candidate is now explicitly checked by the ABI gate. |
+
+### Independent review and storage
+
+The independent reviewer checked the gate against the actual retained pair,
+reviewed the ONVIF diagnostic and cross-checked the rootfs permissions, mDNS
+source and RTSP instruction changes. The review prompted a pinned ledger digest,
+stricter gzip header handling, a distinct-observation check for retained outputs
+and direct ABI coverage for BusyBox. The regression suite checks that unknown
+paths or bytes, unsafe permissions, ABI failures and different repeat artifacts
+still block acceptance. The approved offline builder passed 22 FW-008 and
+42 FW-001 regression tests. Windows passed 36 host and 34 WSL runtime ACL checks.
+
+The runner and host checks place the task's inputs, cache, Docker data, build
+workspaces, swap, temporary files, logs and outputs on the alternate disk.
+The earlier whole-system-volume snapshots show free-space decreases of
+10.4 MiB and 18.9 MiB across the two observed host runs. The measurement covers
+all host activity. File-placement checks found no build artifacts, cache or
+runtime disks on the system volume. No new full firmware build was needed.
+Hardware runtime, firmware release and flashing are outside this validation.

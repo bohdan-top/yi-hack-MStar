@@ -118,6 +118,16 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(next(iter(result['programs'][0]['selected_providers'].values())),
                          '/home/ms/libvendor.so')
 
+    def test_rootfs_busybox_must_pass_the_candidate_abi_gate(self):
+        trees = fixture_trees()
+        trees['sys_y203c']['bin/busybox'] = copy.deepcopy(trees['home_y203c']['yi-hack/bin/test'])
+        result = v.abi(trees)
+        self.assertTrue(result['passed'])
+        self.assertEqual(result['hack_elf_count'], 1)
+        self.assertEqual(result['programs'][0]['path'], '/bin/busybox')
+        trees['sys_y203c']['bin/busybox'] = entry(elf_fixture(kind=2, interpreter='/bad/ld.so'))
+        self.assertFalse(v.abi(trees)['passed'])
+
     def test_wrong_flags_and_interpreter_rejected(self):
         for flags in (0x4000400,0x5000200,0x5000000,0x5000600,0x5800400):
             self.assertFalse(v.abi(fixture_trees(flags=flags))['passed'],hex(flags))
@@ -166,7 +176,9 @@ class ValidationTests(unittest.TestCase):
         primary=copy.deepcopy(ref); repeat=copy.deepcopy(ref)
         def validate():
             with patch.object(v,'tree',side_effect=[primary,repeat,ref]), \
-                 patch.object(v.fs,'inspect_firmware_pair',return_value={}):
+                 patch.object(v.fs,'inspect_firmware_pair',return_value={}), \
+                 patch.object(v,'repeat_artifact_matches',return_value={'home_y203c': True, 'sys_y203c': True,
+                                                                      'y203c_0.5.8.tgz': True}):
                 return v.validate_pair(Path('/primary'),Path('/repeat'),Path('/reference'))
         self.assertEqual(validate()['status'],'PASS')
         for trees in (primary,repeat):
@@ -182,6 +194,78 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(validate()['status'],'BLOCKED')
         repeat['home_y203c']['yi-hack/script/test.sh']=entry(b'original',0o100644)
         self.assertEqual(validate()['status'],'BLOCKED')
+
+    def test_official_review_requires_exact_path_hashes_and_safe_mode(self):
+        path = 'yi-hack/bin/test'
+        key = ('home_y203c', path)
+        ref = fixture_trees()
+        candidate = copy.deepcopy(ref)
+        ref_file, cand_file = (tree[key[0]][path] for tree in (ref, candidate))
+        cand_file['mode'] = 0o100700
+        cand_file['data'] = cand_file['data'].replace(b'19:00:01', b'20:00:02')
+        digest = lambda item: v.hashlib.sha256(item['data']).hexdigest()
+        contents = {(*key, digest(cand_file), digest(ref_file)): 'reviewed_fixture'}
+        review = dict(modes={key: (0o100700, 0o100755)}, contents=contents)
+
+        def remaining():
+            return [r['unexplained_fields'] for r in v.official_differences(candidate, ref, review)]
+
+        self.assertEqual(remaining(), [[]])
+        cand_file['mode'] = 0o104700
+        self.assertEqual(remaining(), [['mode']])
+        cand_file['mode'] = 0o100700
+        cand_file['gid'] = 9
+        self.assertEqual(remaining(), [['gid', 'mode']])
+        cand_file['gid'] = 0
+        cand_file['data'] += b'changed'
+        self.assertEqual(remaining(), [['data']])
+        cand_file['data'] = cand_file['data'][:-7]
+        ref[key[0]]['copied'] = ref[key[0]].pop(path)
+        candidate[key[0]]['copied'] = candidate[key[0]].pop(path)
+        self.assertEqual(remaining(), [['data', 'mode']])
+
+    def test_official_web_gzip_requires_exact_deflate_and_safe_header(self):
+        path = 'yi-hack/www/test.gz'
+        ref = fixture_trees()
+        candidate = copy.deepcopy(ref)
+        data = b'a' * 84 + bytes(range(128)) * 20
+        original = gzip.compress(data, mtime=1)
+        with_name = original[:3] + b'\x08' + original[4:10] + b'test\0' + original[10:]
+        ref['home_y203c'][path] = entry(with_name, 0o100644)
+
+        def remaining(blob):
+            candidate['home_y203c'][path] = entry(blob, 0o100644)
+            return v.official_differences(candidate, ref, dict(modes={}, contents={}))[0]['unexplained_fields']
+
+        self.assertEqual(remaining(gzip.compress(data, mtime=2)), [])
+        alternate = gzip.compress(data, mtime=2, compresslevel=0)
+        self.assertEqual(remaining(alternate[:8] + original[8:10] + alternate[10:]), ['data'])
+        self.assertEqual(remaining(with_name.replace(b'test\0', b'other\0')), ['data'])
+        self.assertEqual(remaining(with_name.replace(b'test\0', b'../test\0')), ['data'])
+        self.assertEqual(remaining(original + original), ['data'])
+
+    def test_official_review_ledger_tampering_is_rejected(self):
+        raw = Path(v.__file__).with_name('official-differences.json').read_bytes()
+        self.assertEqual(v.reviewed_differences()['sha256'], v.OFFICIAL_DIFFERENCES_SHA256)
+        with patch.object(Path, 'read_bytes', return_value=raw + b' '):
+            with self.assertRaisesRegex(ValueError, 'Official difference review digest mismatch'):
+                v.reviewed_differences()
+
+    def test_official_review_cannot_substitute_for_abi_or_raw_repeat_match(self):
+        ref = fixture_trees(rpath='/lib')
+        candidate = copy.deepcopy(ref)
+        def validate(artifacts_match):
+            with patch.object(v, 'tree', side_effect=[candidate, candidate, ref]), \
+                 patch.object(v.fs, 'inspect_firmware_pair', return_value={}), \
+                 patch.object(v, 'repeat_artifact_matches', return_value={'y203c_0.5.8.tgz': artifacts_match}):
+                return v.validate_pair(Path('/primary'), Path('/repeat'), Path('/ref'))
+        self.assertEqual(validate(True)['status'], 'BLOCKED')
+        safe = fixture_trees()
+        ref.clear()
+        ref.update(safe)
+        candidate.clear()
+        candidate.update(safe)
+        self.assertEqual(validate(False)['status'], 'BLOCKED')
 
     def test_wrong_architecture_and_decoy_dynamic_section_rejected(self):
         data=bytearray(elf_fixture());struct.pack_into('<H',data,18,3)

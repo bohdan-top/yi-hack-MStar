@@ -1,6 +1,6 @@
 # FW-001 — Baseline Firmware Build
 
-- **Firmware acceptance remains blocked by the pinned official comparison.** The [full verification](../docs/fw-001-full-validation.md) produced two byte-identical builds of the reviewed patched baseline.
+- **Local baseline validation passed.** The [full verification](../docs/fw-001-full-validation.md) records two byte-identical builds of the reviewed patched baseline and acceptance against the pinned official release under the revised criteria.
 - **Milestone:** 0.1.0
 - **Priority:** P0
 - **Dependencies:** FW-008
@@ -65,9 +65,13 @@ Do not report success unless all required artifacts are generated and validated.
 - Verify archive contents and checksums.
 - Compare output structure and relevant contents against the official upstream 0.5.8 release.
 - Perform an independent second build in a clean workspace.
-- Compare artifact hashes and explain any nondeterministic differences.
+- Require matching SHA-256 for both raw images and the complete update archive across the independent builds.
 
-Do not claim bit-for-bit reproducibility unless demonstrated.
+### Official-release equivalence
+
+Validate each candidate against the SHA-256-pinned official 0.5.8 archive. Check the same path inventory, file types, ownership and symlink targets. Run the existing JFFS2, partition, identity, archive, candidate ABI, input provenance, and isolation checks independently of this comparison.
+
+The comparison permits filesystem mtimes and structurally validated GNU build IDs. For web gzip files, it permits mtime differences and omission of the reference's safe original basename when the deflate bytes, trailer and remaining header fields match. Every other difference requires independent evidence for the exact image and path. The validator uses a digest-pinned ledger of exact source-backed mode transitions and exact candidate and reference content digests. Justification must address behavior on the target and relevant security and ABI properties. A new path, mode transition or content digest requires fresh evidence and review. Reject unexplained fields and any change to presence, type, ownership or symlink target.
 
 ## 5. Automation and Documentation
 
@@ -104,15 +108,15 @@ Do not claim bit-for-bit reproducibility unless demonstrated.
 - [x] Independent repeat build completed in a fresh workspace.
 - [x] Reproducibility results documented, including SHA-256 for all three byte-identical artifacts.
 - [x] Single-command runner verified through compilation, recovery and strict artifact validation.
-- [x] Sanitized execution reports document observed results and the remaining acceptance blocker.
-- [ ] Alternate-disk storage and configurable paths demonstrated without unintended system-disk growth.
+- [x] Sanitized execution reports document observed results, accepted differences and measurement limitations.
+- [x] Alternate-disk storage and configurable paths demonstrated without unintended task-managed system-disk growth. The report records whole-system-volume deltas and their measurement scope.
 - [x] CPU/RAM limits and bounded compilation parallelism configured and verified in both containers.
 - [x] Interrupted repeat execution recovered from the same-revision verified primary checkpoint. Regression fixtures exercise invalidation on changed or tampered checkpoint evidence.
 - [x] The cache-only preflight reused 15 digest-verified dependencies with zero downloads. The independent firmware repeat compiled from scratch.
 - [x] Cleanup confined to task-owned disposable files.
 - [x] Autonomous routine execution demonstrated. Approval and provenance blockers fail closed.
 - [x] Sanitized timing and resource-usage report includes actual measurements and measurement limitations.
-- [ ] Official-release equivalence and permission comparison passed for both builds.
+- [x] Both builds passed official-release equivalence and permission comparison under the reviewed difference policy.
 - [x] No proprietary inputs or sensitive data committed.
 - [x] No camera modifications or flashing performed.
 

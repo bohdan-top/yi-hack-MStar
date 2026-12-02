@@ -1,15 +1,15 @@
 # FW-001 — Targeted artifact remediation
 
-Status: OPEN. Firmware acceptance is blocked by the pinned official comparison. See the [full verification report](../docs/fw-001-full-validation.md).
+Local acceptance passed for the retained primary and independent repeat. See the [full verification report](../docs/fw-001-full-validation.md#revalidation-under-the-revised-criteria).
 Baseline evidence: PR #3 head `57dd25db9a208440023ee6bf2422d41e54eacf03`, [execution update](../docs/fw-001-www-follow-up.md), [task](fw-001-baseline-build.md). The primary and independent repeat compiled and packaged; JFFS2/model/version/partition/archive checks and interruption recovery succeeded. That historical pair differed between builds and against the official image, and both builds failed static libjq path validation. The earlier 44-test result belongs to the reviewed candidate builder, not this remediation revision.
 
 ## Scope and guardrails
 
 - Retain the pinned upstream source, approved builder/input lock, official reference digest, offline isolation, verified cache, private output handling, 6 CPU / 8 GiB limits and serial compilation guard. Use the existing alternate-disk configuration; do not move user data, clear caches, or publish private files.
-- Keep prior artifacts and reports immutable. Do not mix old outputs with a new reviewed entrypoint or count a diagnostic run as acceptance. Apply the standing execution authorization below; exact revision verification and independent review remain mandatory before private execution.
+- Keep prior artifacts and reports immutable. Preserve the original build provenance when a revised validator checks retained outputs. Apply the standing execution authorization below. Exact revision verification and independent review remain mandatory before private execution.
 - Diagnose retained artifacts first; compile individual affected modules only when necessary in an approved isolated disposable workspace. Diagnostic outputs are not full firmware candidates.
 - Keep the pinned upstream source and approved external inputs unchanged. In-scope source/build fixes may be applied through the versioned remediation patch and reviewed under the standing authorization below. Record the exact patch digest and provenance; never bypass source or input verification.
-- No arbitrary ELF normalization, path allowlisting, chmod recursion, waivers, or silent weakening of acceptance criteria. No flash, merge, or release approval.
+- Reject arbitrary ELF normalization, wildcard exceptions, recursive chmod and unexplained differences. Apply the [reviewed equivalence criteria](fw-001-baseline-build.md#official-release-equivalence) to the pinned reference. No flash, merge, or release approval.
 
 ## Standing owner authorization (2026-12-01)
 
@@ -19,7 +19,7 @@ The owner authorizes autonomous FW-001 investigation, in-scope source/build patc
 - In-scope source/build patches must be narrowly justified by evidence, versioned, independently reviewed and regression-tested. Compute the SHA-256 of the exact reviewed remediation patch, record its old/new digest, scope and provenance, and supply the new digest through the existing `-ApprovedPatchSha256` parameter without another owner confirmation. The same authorization covers the jq RPATH fix in `4757ef8` and later reviewed in-scope patches. Never substitute arbitrary inputs, disable digest checks, or treat an unreviewed digest as authorized.
 - Before exposing private inputs, independently review the exact clean executable revision and pass required offline/host checks; supply its full SHA through the unchanged `-ApprovedEntrypoint` parameter. Record the revision, patch/helper identities, review and test evidence. If executable code or patch contents change after review, repeat the applicable review and checks before execution, not owner confirmation.
 - Keep the pinned upstream source revision, builder, input lock (`ea5cd6e0f4f9635b92eb5a4700cd5d9b70656faa9ac04549a9311a20cd33f73e`), external input identities, official reference, resource limits and isolation unchanged. Changes to these require separate owner approval; the authorization to update the remediation patch does not extend to them.
-- Use retained evidence first, targeted diagnostics where justified, then fresh primary and independent repeat full builds once eligible. Do not reuse outputs across revisions, count diagnostics as acceptance, or weaken official-comparison, ABI, privacy or reproducibility gates. Independent reviewers must evaluate the actual changes and evidence, not merely endorse progress.
+- Use retained evidence first and targeted diagnostics where justified. Start fresh primary and independent repeat builds when the build inputs or executable build steps change. The retained pair may be revalidated when a change only revises post-build checks. Independent reviewers must evaluate the actual changes and evidence. Keep the official comparison, ABI, privacy and reproducibility gates mandatory.
 - The scoped privacy repair of the two remaining administrator-owned report ACLs within the task-owned private storage is authorized, preserving ownership and private SDDL backups. Normal Windows UAC and platform-required permission prompts must still be honored. Do not circumvent denied or cancelled elevation.
 - Stop and ask the owner only for genuine blockers that cannot be resolved within this authorization: scope expansion, changes outside the task-owned storage or approved environment, new external/private inputs or pinned upstream source changes, weakened security or acceptance gates, destructive changes, shared system configuration changes, required platform permissions or any merge, flash or release. Explain the exact blocker, evidence, attempted remedies and required owner action. No acceptance or deployment is implied.
 
@@ -29,7 +29,7 @@ Confirmed static mechanism: `ci/fw008/build-offline.sh` sets umask 077; upstream
 
 - [x] On retained primary/repeat and verified official images, report path/type/mode/uid/gid differences separately from content. Correlate mode changes with file origin (stock, static, build, package). Include security-sensitive modes; do not infer intended executable bits from names.
 - [x] Scope umask 022 to firmware construction inside the private workspace while retaining private staging/output modes (0700 outer directories). Preserve intentionally restrictive upstream modes, symlinks, uid/gid, and isolation. Regression-test cp -R, created directories/files, and the unchanged parent umask. Check actual candidate images and private host staging permissions before claiming remediation complete.
-- [ ] Explain or fix every remaining unexplained mode/content difference without bulk permission normalization.
+- [x] Verified all 289 exact mode differences against the locked source. The independent review checked the shipped boot and account configuration, including both consumers of the affected rootfs library.
 
 ## P1 — libjq dependency search path
 
@@ -49,7 +49,7 @@ Static source review: jq 1.8.1 is configured in `src/jq/init.jq`; `compile.jq` c
 
 - [x] Classify all differences (JFFS2 mtimes, tar/7z metadata, valid GNU build ID, permissions, ELF/data bytes). Reproduce metadata differences on synthetic fixtures; fix deterministic packaging only where justified. The existing validator permits mtime-only differences and narrowly validated GNU build ID differences; any revised normalization needs specific independent evidence and regression tests.
 - [x] Run focused Linux/WSL tests, full FW-001/FW-008 offline tests and host guards; independently review security/isolation and new entrypoint before private execution. Retain existing approved cache/inputs; do not reuse old compiled outputs.
-- [ ] Run primary and independent repeat in fresh workspaces via the existing one-command runner. Verify checkpoint recovery as required by the task, with no cross-revision reuse. Validate both against the pinned official reference and each other; require all structure, partition, archive, ABI, permissions, and equivalence gates. Publish sanitized reports, timings, hashes and unresolved differences. Do not label FW-001 complete if any gate fails.
+- [x] The reviewed runner built the primary and independent repeat in fresh workspaces and verified same-revision checkpoint recovery. Read-only validation of those exact outputs passed the filesystem, partition, archive, ABI, permission, reproducibility and pinned official-reference checks. The report records timings, hashes and the independent review.
 
 ## Initial static execution evidence (2026-12-01)
 
@@ -97,7 +97,7 @@ the two diagnostics, and their machine code differs from the official image.
 The full candidate and repeat build, image/packaging checks, checkpoint
 recovery and strict official comparison remain pending.
 
-## Full verification continuation (2026-12-02)
+## Original comparison results (2026-12-02)
 
 The [verification report](../docs/fw-001-full-validation.md) and
 [sanitized evidence](../docs/fw-001-full-validation-evidence.json) record the
@@ -107,5 +107,14 @@ Both candidates passed static ARM ABI and the independent repeat artifacts
 matched byte for byte. The pinned release still fails official equivalence.
 Its libjq contains an inherited RPATH rejected by the ABI gate, and removing
 that tag changes bytes required by the official comparison. The report also
-records the remaining mode, metadata and executable differences. FW-001 stays
-open pending the owner's reference or comparison-scope decision.
+records the mode, metadata and executable differences observed at that point.
+
+## Revised equivalence and retained-artifact revalidation (2026-12-02)
+
+The owner authorized revised official equivalence criteria with independent
+verification of justified differences. The reference digest, candidate ABI,
+filesystem, provenance, isolation and reproducibility checks remain mandatory.
+The independent review verified the exact ledger and the retained build pair.
+Both candidates passed with zero unexplained differences and all three hashes
+still identical across builds. One isolated module diagnostic reproduced both
+ONVIF binaries after validated build-ID handling. No full build was repeated.

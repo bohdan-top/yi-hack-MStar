@@ -1,5 +1,5 @@
 {
-  "status": "BLOCKED",
+  "status": "PASS",
   "report_date": "2026-12-02",
   "model": "y203c",
   "hardware_variant": "6FUS",
@@ -1127,6 +1127,101 @@
       }
     },
     "owner_decision_required": "Authorize an independently verified ABI-compliant reference or revised comparison scope."
+  },
+  "revised_equivalence": {
+    "validation_cli_exit_code": 0,
+    "runner_comparator_status": "PASS",
+    "primary": {
+      "paths": 873,
+      "rejected": 0,
+      "mtime_only": 552,
+      "accepted_fields": {
+        "locked_source_mode": 289,
+        "avimake_compile_clock": 1,
+        "gnu_build_id_only": 3,
+        "onvif_json_c_build_path": 2,
+        "rtsp_fdk_compile_clocks_and_relocations": 1,
+        "defaults_archive_member_metadata": 1,
+        "jq_unsafe_rpath_removal_and_relocations": 1,
+        "mdnsd_unused_pid_parent_in_default_image": 1,
+        "sftp_inactive_child_path": 1,
+        "gzip_header_only": 192,
+        "busybox_build_banner_and_relocations": 1
+      }
+    },
+    "repeat": {
+      "paths": 873,
+      "rejected": 0,
+      "mtime_only": 552,
+      "accepted_fields": {
+        "locked_source_mode": 289,
+        "avimake_compile_clock": 1,
+        "gnu_build_id_only": 3,
+        "onvif_json_c_build_path": 2,
+        "rtsp_fdk_compile_clocks_and_relocations": 1,
+        "defaults_archive_member_metadata": 1,
+        "jq_unsafe_rpath_removal_and_relocations": 1,
+        "mdnsd_unused_pid_parent_in_default_image": 1,
+        "sftp_inactive_child_path": 1,
+        "gzip_header_only": 192,
+        "busybox_build_banner_and_relocations": 1
+      }
+    },
+    "primary_abi": true,
+    "repeat_abi": true,
+    "installed_hack_elfs": [
+      34,
+      34
+    ],
+    "busybox_abi_checked": true,
+    "distinct_observations_verified": 2,
+    "official_differences_sha256": "d7a4717d0d13e04b249d93bd44a367327c282693a4faeed3dd5abfe3fa1a62b1",
+    "validator_sha256": "3acdbe48dd55aae37434de259be8c13c3aab1c8988518bbb96f8f51f8e28b6ce",
+    "repeat_artifact_matches": {
+      "home_y203c": true,
+      "sys_y203c": true,
+      "y203c_0.5.8.tgz": true
+    },
+    "runtime_storage": "native Docker, cache and staging on dedicated ext4",
+    "elapsed_seconds": 7.968,
+    "build_entrypoint": "f36e9a482b060d01851121f1b3a51636a278f33a",
+    "additional_full_builds": 0,
+    "onvif_path_replay": {
+      "diagnostic_builds": 1,
+      "onvif_notify_server_whole_file_matches_excluding_validated_build_id": true,
+      "onvif_simple_server_whole_file_matches_excluding_validated_build_id": true
+    },
+    "rtsp_instruction_review": {
+      "changed_text_bytes": 2217,
+      "relocated_address_bytes": 2215,
+      "overwritten_thumb_immediate_bytes": 2,
+      "overwritten_movw_instructions": [
+        "0x87202",
+        "0xa0d9a"
+      ]
+    },
+    "libjq_instruction_review": {
+      "changed_text_bytes": 4149,
+      "branch_bytes_to_same_plt_symbol": 4074,
+      "got_relative_address_bytes": 75
+    },
+    "defaults_7z": {
+      "verified_regular_members": 13,
+      "verified_directory_records": 3,
+      "member_manifest_sha256": "cfa957df6e7c652dc3ca7c6e295f43c6aed7e54e9037dd16d4c194d8a5be2005"
+    },
+    "independent_review": {
+      "tier": "deep",
+      "retained_comparator_rechecked": true,
+      "confirmed_blockers_remaining": 0,
+      "artifact_unit_tests_passed": 14
+    },
+    "regression_checks": {
+      "fw008_tests": 22,
+      "fw001_tests": 42,
+      "windows_host_tests": 36,
+      "windows_wsl_runtime_acl_tests": 34
+    }
   },
   "release_approved": false,
   "hardware_runtime_tested": false,

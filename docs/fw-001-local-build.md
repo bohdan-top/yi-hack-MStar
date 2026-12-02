@@ -129,8 +129,13 @@ counters are reported separately and exclude the Docker processes.
 
 After both clean builds, the runner verifies all JFFS2 payloads and identities,
 documented size ceilings, archive hashes, installed ARM library/version needs,
-the pinned official reference and normalized repeat contents. Both primary and repeat must independently match the reference under the same conservative comparison. Unexplained content, path, type, ownership or permission differences return nonzero. Bit reproducibility and hardware execution are
-separate claims. Successful compilation does not approve release or flashing.
+the pinned official reference and the SHA-256 of both raw images and the
+complete update archive across the two builds. Each candidate must satisfy the
+[official-release equivalence criteria](../tasks/fw-001-baseline-build.md#official-release-equivalence).
+The fixed, versioned [difference ledger](../ci/fw001/official-differences.json)
+identifies source-backed mode transitions and exact reviewed content pairs.
+Unexplained fields return nonzero. The ledger applies only to the official
+comparison. The candidate ABI and reproducibility checks remain separate.
 For read-only revalidation of retained outputs, -ValidateOnly additionally takes
 -PrimaryOutput, -RepeatOutput and -ReferenceDirectory, all inside DataRoot.
 It rechecks the approved lock, original build metadata, artifact bytes and the
@@ -150,14 +155,15 @@ DT_RUNPATH directories can include $ORIGIN. This is an intentionally static
 model of the installed image, not proof of runtime linker state, dynamic dlopen,
 SD-card content, hardware instruction compatibility or camera execution.
 
-Only filesystem mtime differences and a structurally validated GNU build-id
+In the November 27 policy, only filesystem mtime differences and a structurally validated GNU build-id
 descriptor are automatically explained; no generic date/time substitution or
 archive-content exception is allowed. Legitimate compile-time strings or
 compressed archive metadata differences must first be evidenced and reviewed.
 Both new builds must independently match the digest-pinned official 0.5.8
 reference under this policy. The official reference itself and actual outputs
-have not yet been retested with the strengthened gate. Diagnostic-only
-validation without approved build provenance cannot return an acceptance PASS.
+had not yet been retested at this stage. The current policy is documented
+above. Diagnostic-only validation without approved build provenance cannot
+return an acceptance PASS.
 
 The primary checkpoint records and revalidates the metadata hash and the
 observation ID bound to one actual container's sampled isolation evidence.
