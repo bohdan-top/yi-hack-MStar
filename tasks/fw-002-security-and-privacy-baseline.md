@@ -1,6 +1,6 @@
 # FW-002 — Minimum local-only security baseline
 
-- Status: Candidate in review ([PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5))
+- Status: Software gates passed. Hardware acceptance remains in FW-012. [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5)
 - Milestone: 0.1.0
 - Priority: P0
 - Dependencies: FW-001
@@ -33,6 +33,8 @@ Prepare the smallest safe candidate for a private home video monitor: motion-tri
 
 ## Deliverables
 
-See the [local profile, provisioning and reachable-risk review](../docs/fw-002-implementation-progress.md).
+See the [local profile and provisioning](../docs/fw-002-implementation-progress.md),
+[final software validation](../docs/fw-002-final-validation.md) and
+[candidate-specific risk review](../docs/fw-002-candidate-risk-review.md).
 
 Implementation PR, focused test results, reviewed candidate and input/output identities, deployment/provisioning instructions, reachable-risk disposition and residual risks. Link to the [roadmap](../docs/firmware-roadmap.md). No camera changes in FW-002.

@@ -2,3 +2,5 @@
 /ci/**/*.patch text eol=lf
 /ci/fw001/artifact_validation.py text eol=lf
 /ci/fw001/official-differences.json text eol=lf
+/docs/fw-012-release-manifest.json text eol=lf
+/src/rRTSPServer/local-rtsp.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab

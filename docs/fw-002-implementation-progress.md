@@ -5,9 +5,9 @@ motion-triggered SD recording and optional authenticated RTSP viewing over
 TCP. The [roadmap](firmware-roadmap.md) and [FW-012](../tasks/fw-012-safe-upgrade-and-release-gates.md)
 own release readiness and the controlled hardware evaluation.
 
-## Current candidate status (2026-12-02, independent follow-up)
+## Earlier candidate review (2026-12-02)
 
-**BLOCKED — no flash or merge approval.** The original pair was built at
+This section records the earlier review of the original pair built at
 `535fb135b3cdde3ddead407d4ed10c40cf81b077`. Comparing that commit with
 `93728844e9538ea07daad14cb556d083363b3b83` showed changes only to validators,
 the ledger, runner options and documentation; none to the firmware overlay
@@ -49,33 +49,11 @@ denial does not protect the radio handshake, and plaintext RTSP could be
 exposed to a nearby radio attacker. The external isolation contract and
 all other acceptance gates remain mandatory.
 
-### Required local continuation
+### Final candidate references
 
-- Review the current PR head and keep a clean checkout. Run the existing
-  FW-001 Windows/WSL runner with `-LocalProfile`, the previously approved
-  private input lock and remediation digests, and the exact reviewed
-  entrypoint SHA. Keep the existing CPU/RAM/data-drive limits.
-- The current exact-difference ledger binds the old overlay and is
-  intentionally **not** pre-approved for the three modified scripts.
-  The runner can produce two new outputs but final validation is expected to
-  block at ledger mismatch. Retain the output pair and original metadata;
-  do not relax the gate or edit build provenance.
-- Review new versus old filesystem signatures from the actual images with
-  the existing `ci/fw001/artifact_validation.py` / `image_filesystem.py`.
-  Only the three reviewed scripts (`yi-hack/script/service.sh`,
-  `check_conf.sh`, `wd.sh`, under `home_y203c`) are expected to change
-  in this remediation. Investigate any extra differences; do not approve
-  them automatically. Update only reviewed candidate signatures and the
-  actual overlay SHA-256 in `ci/fw002/official-differences.json`; retain
-  original reference signatures. Commit the reviewed ledger and run the
-  existing `-ValidateOnly -LocalProfile` path against the retained pair,
-  passing the original build entrypoint SHA from metadata, both private
-  output folders and the independently verified reference directory/archive.
-  Require the full PASS, distinct observations, identical output hashes,
-  and zero unexplained differences. Record the new candidate hashes.
-- Review the final diff and only then
-  mark PR #5 ready for merge. FW-012 remains separately gated; see its
-  [execution checklist](../tasks/fw-012-safe-upgrade-and-release-gates.md#execution-checklist).
+See the [final software validation](fw-002-final-validation.md), the
+[candidate-specific risk review](fw-002-candidate-risk-review.md) and the
+[FW-012 installation and hardware checklist](fw-012-sd-installation.md).
 
 ## Configure the isolated network first
 
@@ -212,6 +190,6 @@ ledger and zero unexplained differences.
 | Builder image | `sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7` |
 | Official archive SHA-256 | `ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796` |
 
-Historical build validation passed for the identified pair only. The new
-candidate has not been built or accepted. Final review remains open;
-KRACK investigation is deferred to FW-005 by owner decision. The camera remains untouched. [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5)
+These historical hashes apply to the identified pair. Use the reviewed manifest
+for the final candidate. KRACK investigation is deferred to FW-005 by owner
+decision. The camera remains untouched. [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5)

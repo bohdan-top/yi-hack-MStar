@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "target": "y203c",
+  "serial_prefix": "6FUS",
+  "stock_version": "4.5.0.0C_201910080934",
+  "hack_version": "0.5.8",
+  "archives": {
+    "firmware": {
+      "name": "y203c_0.5.8.tgz",
+      "archive": {
+        "bytes": 11967822,
+        "sha256": "2713576b7dfa1460baa2333108f5e8df38c3a10b7bb0176c5fd91ae58ef25860"
+      },
+      "images": {
+        "home_y203c": {
+          "bytes": 10491312,
+          "sha256": "ed348f5fc96827a93d1a1baaa1c63a7379306ddd53fa98cf52e682e65b7b1b1a"
+        },
+        "sys_y203c": {
+          "bytes": 1747600,
+          "sha256": "99b158ff8046a8019fda9c21106276051a290aff0a0480cbab90b4043353808c"
+        }
+      }
+    },
+    "recovery": {
+      "name": "recovery-original.tar",
+      "archive": {
+        "bytes": 9564160,
+        "sha256": "eab621d4d5d2702f717039bd0a5f869920b9729aa6ce59a0f5af5ba8a76aa5ef"
+      },
+      "images": {
+        "home_y203c": {
+          "bytes": 7958228,
+          "sha256": "9d182571079de5f41da3dcc2bd3e735cbb8694379fa088f1d13491bb90e6b6aa"
+        },
+        "sys_y203c": {
+          "bytes": 1600952,
+          "sha256": "ffdb5edd377b46a810cae8628dff24381ec13639d875fc56b4bf7b22b00b8205"
+        }
+      }
+    }
+  }
+}

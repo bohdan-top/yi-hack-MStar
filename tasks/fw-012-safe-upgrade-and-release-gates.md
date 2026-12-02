@@ -1,6 +1,6 @@
 # FW-012 — safe upgrade and release gates
 
-- Status: Planned
+- Status: Host-side gates passed. Physical pre-flash and hardware acceptance remain pending.
 - Milestone: 0.1.0
 - Priority: P0
 - Dependencies: FW-002
@@ -22,7 +22,7 @@ Before first flash: build and static gates pass; focused candidate-specific FW-0
 
 ## Execution checklist
 
-Preparation only (2026-12-02). No hardware operation or release is approved.
+Software preparation complete (2026-12-02). Physical operations and release approval remain pending.
 Use the final accepted FW-002 revision, not the historical candidate hashes.
 
 | Phase | Required evidence / stop condition |
@@ -35,18 +35,14 @@ Use the final accepted FW-002 revision, not the historical candidate hashes.
 | F. Hardware acceptance | Verify motion-only playable clips, false idle recording behavior, full-HD RTSP with Digest/TCP from the phone and wrong/no credential rejection, optional audio with concurrent recording, reconnect and restart, cold boot without WAN, SD cleanup, actual packet capture/allowed listeners, no secrets in evidence, and 72-hour soak. |
 | G. Rollback/update | Use the same reviewed SD-only process, separately approved stock or candidate images, and explicit owner approval. Do not reuse legacy .fw_upgrade backups; re-provision only allowlisted data. Verify recovery/rollback as appropriate and report untested brick recovery as NOT VERIFIED. |
 
-### Installation source and boundaries
+### Installation sources and host tooling
 
-The upstream [MStar installation README](https://github.com/roleoroleo/yi-hack-MStar#install-procedure)
-describes the SD bootloader installation with the two model-specific image
-files on the card root; its [unbricking notes](https://github.com/roleoroleo/yi-hack-MStar#unbricking)
-are not a verified recovery guarantee for this device. The
-[backup wiki](https://github.com/roleoroleo/yi-hack-MStar/wiki/Dump-your-backup-firmware)
-describes acquiring stock partition backups. The separate manual-upgrade wiki
-was not accessible during preparation, and the exact stock bootloader
-behavior and available recovery media have not been independently verified.
-Do not infer safe flashing from upstream alone or invoke the disabled
-CGI/updater. Reuse the current pipeline; no new network administration service.
+See the [installation and recovery guide](../docs/fw-012-sd-installation.md)
+for the verified host preparation commands, upstream SD boot procedure,
+maintainer recovery provenance, power-loss handling and physical acceptance.
+Run the host integrity fixtures with
+`python -B -m unittest discover -s ci/fw012 -p 'test_*.py'`. The existing
+FW-008 manual workflow runs the same suite.
 
 ## Deliverables
 
