@@ -1,5 +1,6 @@
 #!/bin/sh
 
+set +x
 umask 077
 
 SYSTEM_CONF_FILE="/home/yi-hack/etc/system.conf"
@@ -19,7 +20,7 @@ MQTT=no
 RTSP=no
 RTSP_ALT=standard
 RTSP_STREAM=high
-RTSP_AUDIO=aac
+RTSP_AUDIO=no
 RTSP_AUDIO_NR_LEVEL=0
 SPEAKER_AUDIO=no
 SNAPSHOT=no
@@ -165,3 +166,38 @@ if ! awk -v profile="$FIXED_PROFILE" '
     exit 1
 fi
 chmod 0600 "$SYSTEM_CONF_FILE" "$CAMERA_CONF_FILE" "$MQTTV4_CONF_FILE" || exit 1
+
+# A trusted maintenance card can provision RTSP as data. A recording card has
+# no executable hook. Credentials are stored only in the private live config.
+PROVISION_FILE=/tmp/sd/yi-rtsp.conf
+if [ -f "$PROVISION_FILE" ] && [ ! -L "$PROVISION_FILE" ]; then
+    PROFILE_TMP=$(mktemp "$SYSTEM_CONF_FILE.fw002.XXXXXX") || exit 1
+    if [ "$(wc -c < "$PROVISION_FILE")" -le 256 ] &&
+        LC_ALL=C awk '
+            FILENAME == ARGV[1] {
+                sub(/\r$/, "")
+                key=substr($0, 1, index($0, "=")-1)
+                value=substr($0, index($0, "=")+1)
+                if (key !~ /^(USERNAME|PASSWORD|RTSP_AUDIO)$/ || key in settings) invalid=1
+                else settings[key]=value
+                next
+            }
+            !/^(RTSP|USERNAME|PASSWORD|RTSP_AUDIO)=/ { print }
+            END {
+                if (invalid || settings["RTSP_AUDIO"] !~ /^(no|aac)$/) exit 1
+                for (i=1; i<=2; i++) {
+                    key=(i == 1 ? "USERNAME" : "PASSWORD")
+                    if (settings[key] !~ /^[A-Za-z0-9._~-]+$/ || length(settings[key]) > 64) exit 1
+                    print key "=" settings[key]
+                }
+                print "RTSP_AUDIO=" settings["RTSP_AUDIO"]
+                print "RTSP=yes"
+            }
+        ' "$PROVISION_FILE" "$SYSTEM_CONF_FILE" > "$PROFILE_TMP"; then
+        mv -f "$PROFILE_TMP" "$SYSTEM_CONF_FILE" || exit 1
+        rm -f "$PROVISION_FILE"
+    else
+        rm -f "$PROFILE_TMP"
+        echo "RTSP provisioning rejected" >&2
+    fi
+fi

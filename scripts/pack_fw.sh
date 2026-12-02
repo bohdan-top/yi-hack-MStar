@@ -184,6 +184,13 @@ sed -i 's/^\trm \/etc\/resolv.conf/#\trm \/etc\/resolv.conf/g' $TMP_DIR/home/app
 sed -i 's/^\tln -s \/tmp\/resolv.conf \/etc\/resolv.conf/#\tln -s \/tmp\/resolv.conf \/etc\/resolv.conf/g' $TMP_DIR/home/app/init.sh
 echo "done!"
 
+# Remove the stock y203c automatic update and factory SD paths, and start only
+# the hardware setup here. The fixed profile starts its own vendor processes.
+if [ "$CAMERA_ID" = y203c ]; then
+    python3 "$BASE_DIR/scripts/local-stock-init.py" "$TMP_DIR/home/app/init.sh" || exit 1
+    chmod 0600 "$TMP_DIR/home/yi-hack/etc/system.conf" || exit 1
+fi
+
 # adding defaults
 echo -n ">>> Adding defaults... "
 mkdir -p $TMP_DIR/home/yi-hack/etc_defaults

@@ -1,5 +1,7 @@
 """Static first-stage checks; not firmware or hardware acceptance."""
 from pathlib import Path
+import importlib.util
+import os
 import re
 import subprocess
 import tempfile
@@ -14,22 +16,12 @@ class LocalDefaults(unittest.TestCase):
         shipped = (HACK / "etc/system.conf").read_text()
         fallback = (HACK / "script/check_conf.sh").read_text().split('PARMS1="', 1)[1].split('"', 1)[0]
         required = {
-    "HTTPD": "no",
-    "TELNETD": "no",
-    "SSHD": "no",
-    "FTPD": "no",
-    "MDNSD": "no",
-    "DISABLE_CLOUD": "yes",
-    "REC_WITHOUT_CLOUD": "yes",
-    "RTSP": "no",
-    "SPEAKER_AUDIO": "no",
-    "SNAPSHOT": "no",
-    "ONVIF": "no",
-    "ONVIF_WSDD": "no",
-    "NTPD": "no",
-    "NTP_SERVER": "",
-    "MQTT": "no"
-}
+            "HTTPD": "no", "TELNETD": "no", "SSHD": "no", "FTPD": "no",
+            "MDNSD": "no", "DISABLE_CLOUD": "yes", "REC_WITHOUT_CLOUD": "yes",
+            "RTSP": "no", "RTSP_AUDIO": "no", "SPEAKER_AUDIO": "no",
+            "SNAPSHOT": "no", "ONVIF": "no", "ONVIF_WSDD": "no", "NTPD": "no",
+            "NTP_SERVER": "", "MQTT": "no",
+        }
         for config in (shipped, fallback):
             for key, value in required.items():
                 with self.subTest(key=key):
@@ -46,75 +38,135 @@ class LocalDefaults(unittest.TestCase):
             self.assertNotIn(forbidden, boot)
         self.assertNotRegex(watchdog, r"(?m)^\s+check_mqtt\s*$")
 
-    def test_motion_recording_default_preserved(self):
-        camera = (HACK / "etc/camera.conf").read_text()
-        self.assertIn("SAVE_VIDEO_ON_MOTION=yes", camera.splitlines())
+    def test_motion_start_and_boot_order(self):
+        boot = (HACK / "script/system.sh").read_text()
+        self.assertNotIn(".fw_upgrade", boot)
+        self.assertEqual(boot.count("./cloud &"), 1)
+        self.assertLess(boot.index('wait "$buffer_pid"'), boot.index("mp4record start"))
+        self.assertLess(boot.index("mp4record start"), boot.index("rtsp start"))
+        service = (HACK / "script/service.sh").read_text()
+        self.assertLess(service.index("ipc_cmd -v detect"), service.index("./mp4record"))
+        rc = (HACK / "../.."/"rootfs/etc/init.d/rcS").resolve().read_text()
+        self.assertIn("./init.sh || exit 1", rc)
+        self.assertIn("ulimit -c 0", rc)
 
-    def test_legacy_config_normalization(self):
+    def test_legacy_config_and_data_only_sd_provisioning(self):
         with tempfile.TemporaryDirectory() as work:
             etc = Path(work)
+            sd_config = etc / "yi-rtsp.conf"
             script = (HACK / "script/check_conf.sh").read_text()
-            script = script.replace("/home/yi-hack/etc/", str(etc) + "/")
-            (etc / "system.conf").write_text(
+            script = script.replace("/home/yi-hack/etc/", work + "/").replace(
+                "/tmp/sd/yi-rtsp.conf", str(sd_config)
+            )
+            system = etc / "system.conf"
+            system.write_text(
                 "HTTPD=yes\nHTTPD=yes\nDISABLE_CLOUD=no\nRTSP_ALT=go2rtc\n"
                 "CRONTAB=legacy\nRTSP=yes\nUSERNAME=viewer\nPASSWORD=synthetic-secret\n"
             )
             subprocess.run(["sh", "-c", script], check=True)
-            data = (etc / "system.conf").read_text()
+            data = system.read_text().splitlines()
             for item in ("HTTPD=no", "DISABLE_CLOUD=yes", "RTSP_ALT=standard",
-                         "CRONTAB=", "RTSP=yes", "USERNAME=viewer",
-                         "PASSWORD=synthetic-secret"):
-                self.assertIn(item, data.splitlines())
-            self.assertEqual(re.findall(r"^HTTPD=(.*)$", data, re.M), ["no"])
-            self.assertEqual((etc / "system.conf").stat().st_mode & 0o777, 0o600)
+                         "CRONTAB=", "RTSP=yes", "USERNAME=viewer", "PASSWORD=synthetic-secret"):
+                self.assertEqual(data.count(item), 1)
+            self.assertEqual(system.stat().st_mode & 0o777, 0o600)
+            sd_config.write_text("USERNAME=other\nPASSWORD=secret-example\nRTSP_AUDIO=aac\nCRONTAB=bad\n")
+            result = subprocess.run(["sh", "-x", "-c", script], check=True, capture_output=True)
+            self.assertNotIn(b"secret-example", result.stderr)
+            self.assertNotIn("USERNAME=other", system.read_text().splitlines())
+            self.assertTrue(sd_config.exists())
+            sd_config.write_bytes(b"USERNAME=other\r\nPASSWORD=secret-example\r\nRTSP_AUDIO=aac\r\n")
+            subprocess.run(["sh", "-c", script], check=True)
+            self.assertIn("RTSP_AUDIO=aac", system.read_text().splitlines())
+            self.assertIn("USERNAME=other", system.read_text().splitlines())
+            self.assertFalse(sd_config.exists())
+            self.assertEqual(system.stat().st_mode & 0o777, 0o600)
 
-    def test_rtsp_validation_without_launch(self):
-        service = (HACK / "script/service.sh").read_text()
-        function = "start_rtsp()\n" + service.split("start_rtsp()\n", 1)[1].split("\nstop_rtsp()", 1)[0]
-        # Capture the daemon command using temporary executable stubs.
+    def test_service_dispatch_and_secret_handling(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             (root / "bin").mkdir()
-            (root / "script").mkdir()
-            for executable in ("h264grabber_h", "h264grabber_l", "rRTSPServer"):
-                stub = root / "bin" / executable
-                stub.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.args\"\n")
+            (root / "etc").mkdir()
+            (root / "model_suffix").write_text("y203c\n")
+            service = (HACK / "script/service.sh").read_text().replace("/home/yi-hack", work)
+            args = root / "args"
+            credentials = root / "credentials"
+            for name in ("h264grabber_h", "h264grabber_l", "rRTSPServer"):
+                stub = root / "bin" / name
+                body = f"""#!/bin/sh
+[ -z "${{RRTSP_PWD+x}}" ] || exit 1
+printf '%s\n' "$@" > '{args}'
+cat > '{credentials}'
+""" if name == "rRTSPServer" else "#!/bin/sh\nexit 0\n"
+                stub.write_text(body)
                 stub.chmod(0o700)
             base = {
                 "RTSP": "yes", "RTSP_ALT": "standard", "USERNAME": "viewer",
                 "PASSWORD": "synthetic-secret", "RTSP_STREAM": "high",
                 "RTSP_AUDIO": "aac", "RTSP_PORT": "554", "RTSP_AUDIO_NR_LEVEL": "0",
             }
-            for key, value in (("RTSP", "no"), ("RTSP_ALT", "go2rtc"),
-                               ("USERNAME", ""), ("PASSWORD", ""),
-                               ("PASSWORD", "x" * 65), ("PASSWORD", "bad value"),
-                               ("RTSP_PORT", "65536"), ("RTSP_AUDIO", "invalid")):
-                config = dict(base, **{key: value})
-                (root / "settings").write_text("".join(f"{k}={v}\n" for k, v in config.items()))
-                script = (
-                    f"YI_HACK_PREFIX='{root}'\nMODEL_SUFFIX=y203c\n"
-                    f'get_config() {{ grep "^$1=" "{root}/settings" | cut -d= -f2-; }}\n'
-                    "ps() { printf 'wd.sh\\n'; }\n" + function + "\nstart_rtsp\n"
+            def invoke(name, **changes):
+                entries = dict(base, **changes)
+                (root / "etc/system.conf").write_text(
+                    "".join(f"{key}={value}\n" for key, value in entries.items())
                 )
-                result = subprocess.run(["sh", "-c", script], capture_output=True)
-                self.assertNotEqual(result.returncode, 0, (key, value))
-                self.assertFalse((root / "bin/rRTSPServer.args").exists())
-            (root / "settings").write_text("".join(f"{k}={v}\n" for k, v in base.items()))
-            subprocess.run(["sh", "-c", script + "\nwait"], check=True)
-            args = (root / "bin/rRTSPServer.args").read_text().splitlines()
-            self.assertEqual(args, ["-r", "high", "-c", "h264", "-C", "h264",
-                                    "-a", "aac", "-p", "554", "-n", "0",
-                                    "-u", "viewer", "-w", "synthetic-secret"])
+                return subprocess.run(
+                    ["sh", "-x", "-c", service + "\nwait", "fixture", name, "start"],
+                    env=dict(os.environ, RRTSP_PWD="ambient-secret"), capture_output=True, timeout=5,
+                )
 
-    def test_service_dispatch_and_server_require_auth(self):
-        service = (HACK / "script/service.sh").read_text()
-        start = service.split('if [ "$ACTION" = start ]; then', 1)[1].split("init_config", 1)[0]
-        self.assertIn('Service outside FW-002 local-only profile', start)
-        self.assertNotIn("start_onvif", start)
-        self.assertNotIn("mqttv4", start)
-        cpp = (ROOT / "src/rRTSPServer/src/rRTSPServer.cpp").read_text()
-        self.assertIn("RTSP authentication is required", cpp)
-        self.assertIn("Invalid RTSP credentials", cpp)
+            for key, value in (("RTSP", "no"), ("RTSP_ALT", "go2rtc"), ("USERNAME", ""),
+                               ("PASSWORD", ""), ("PASSWORD", "x" * 65), ("PASSWORD", "bad value"),
+                               ("RTSP_PORT", "65536"), ("RTSP_AUDIO", "invalid"),
+                               ("PASSWORD", "secret\nPASSWORD=duplicate")):
+                with self.subTest(key=key, value=value):
+                    result = invoke("rtsp", **{key: value})
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(args.exists())
+            for name in ("httpd", "cgi", "ftpd", "telnetd", "sshd", "onvif", "wsdd", "mqtt", "all"):
+                self.assertNotEqual(invoke(name).returncode, 0)
+                self.assertFalse(args.exists())
+            for audio in ("aac", "no"):
+                result = invoke("rtsp", RTSP_AUDIO=audio)
+                self.assertEqual(result.returncode, 0)
+                self.assertNotIn(b"synthetic-secret", result.stderr)
+                self.assertNotIn(b"ambient-secret", result.stderr)
+                self.assertEqual(args.read_text().splitlines(), [
+                    "-r", "high", "-c", "h264", "-C", "h264", "-a", audio,
+                    "-p", "554", "-n", "0", "--auth-stdin",
+                ])
+                self.assertEqual(credentials.read_text().splitlines(), ["viewer", "synthetic-secret"])
+
+    def test_stock_hooks_removed_and_unexpected_stock_fails(self):
+        spec = importlib.util.spec_from_file_location("stock_init", ROOT / "scripts/local-stock-init.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        stock = (
+            "\tmount -t vfat disk /tmp/sd\n"
+            "if [ -f /home/home_y203cm ]; then\n"
+            "  update /tmp/sd/home_y203cm\nfi\n"
+            "if [ -f /home/app/rsa_pub_dec ]; then\nfi\n"
+            "\t/home/app/script/factory_test.sh\n"
+            "\tifconfig wlan0 up\n\t./watch_process &\n"
+        )
+        result = module.local_stock_init(stock)
+        self.assertNotIn("home_y203cm", result)
+        self.assertNotIn("factory_test.sh", result)
+        self.assertNotIn("watch_process", result)
+        self.assertIn("-o noexec,nodev,nosuid,umask=077", result)
+        with self.assertRaises(ValueError):
+            module.local_stock_init(stock.replace("ifconfig wlan0 up", "unexpected"))
+
+    def test_server_requires_authentication_and_native_tcp(self):
+        source = (ROOT / "src/rRTSPServer/src/rRTSPServer.cpp").read_text()
+        self.assertLess(source.index("!authStdin || !readCredential(user) || !readCredential(pwd)"),
+                        source.index("RTSPServer::createNew"))
+        self.assertIn("authDB->addUserRecord(user, pwd)", source)
+        patch = (ROOT / "src/rRTSPServer/local-rtsp.patch").read_text().splitlines()
+        added = "\n".join(line[1:] for line in patch if line.startswith("+"))
+        self.assertIn("authenticationOK(cmdName, urlSuffix", added)
+        self.assertIn("streamingMode != RTP_TCP", added)
+        self.assertNotIn("parseHTTPRequestString", added)
+        self.assertNotIn("playAfterSetup", added)
 
 
 if __name__ == "__main__":

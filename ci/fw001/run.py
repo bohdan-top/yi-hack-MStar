@@ -104,6 +104,8 @@ def verify_outputs(folder, key):
             and data["requested_cpus"] == key["cpus"]
             and data["requested_memory_gib"] == key["memory_gib"]
             and data.get("patch_sha256") == key.get("patch")
+            and data.get("local_profile_revision") == key.get("local_profile_revision")
+            and data.get("local_profile_patch_sha256") == key.get("local_profile_patch_sha256")
             and data["release_approved"] is False, "Output provenance mismatch")
     require(data.get("execution_kind", "firmware-candidate") == "firmware-candidate"
             and not data.get("diagnostic_module"), "Diagnostic output is not a firmware candidate")
@@ -229,7 +231,14 @@ def run(args, report):
             "Build entrypoint files must be pristine")
     require(1 <= args.cpus <= len(os.sched_getaffinity(0)) and args.memory_gib >= 1,
             "Requested resource limits unavailable")
+    local_profile = getattr(args, "local_profile", False)
     module = getattr(args, "diagnostic_module", None)
+    if local_profile:
+        require(not module and args.approved_patch_sha256, "FW-002 requires the full remediated build")
+        require(not call("git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=all",
+                         "--ignored", "--", "ci/fw002"), "FW-002 tests must be pristine")
+        subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "ci/fw002"],
+                       cwd=ROOT, check=True)
     require(module in (None, "jq", "rRTSPServer") and not (module and (args.preflight_only or args.clean)),
             "Incompatible diagnostic flags")
     if not args.preflight_only and module is None:
@@ -275,6 +284,11 @@ def run(args, report):
         key["patch"] = policy["patch_sha256"]
         report["build_policy"] = policy
     report["revisions"] = {"source": fw.BASE, "entrypoint": actual, "workflow": None}
+    if local_profile:
+        key["local_profile_revision"] = actual
+        key["local_profile_patch_sha256"] = hashlib.sha256(fw.local_profile_patch(actual)).hexdigest()
+        report["local_profile"] = {name: key[name] for name in
+                                   ("local_profile_revision", "local_profile_patch_sha256")}
     key_id = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
     checkpoint = args.stage_root / ("checkpoint-" + key_id + ".json")
     stages = report["stages"]
@@ -306,6 +320,8 @@ def run(args, report):
                       "--cpus", str(args.cpus), "--memory-gib", str(args.memory_gib)]
             if policy:
                 shared += ["--approved-patch-sha256", policy["patch_sha256"]]
+            if local_profile:
+                shared += ["--local-profile"]
             stage("FW-008 private preflight", lambda: subprocess.run(
                 shared + ["--mode", "preflight"], check=True))
             if args.preflight_only:
@@ -381,6 +397,7 @@ def main():
     parser.add_argument("--min-free-gib", type=int, default=40)
     parser.add_argument("--reference-archive", type=Path)
     parser.add_argument("--clean", action="store_true")
+    parser.add_argument("--local-profile", action="store_true")
     parser.add_argument("--preflight-only", action="store_true")
     parser.add_argument("--approved-patch-sha256")
     parser.add_argument("--diagnostic-module", choices=["jq", "rRTSPServer"])

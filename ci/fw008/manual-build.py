@@ -130,6 +130,17 @@ def remediation_policy(approved_digest, source):
             "source_date_epoch": SOURCE_DATE_EPOCH, "build_kind": "patched-baseline"}
 
 
+def local_profile_patch(revision):
+    # Apply only firmware changes from the reviewed checkout to the approved
+    # pristine source bundle. No working tree bytes or new inputs enter the build.
+    return command(
+        ["git", "-C", str(ROOT), "diff", "--binary", "--no-ext-diff", "--no-textconv",
+         BASE, revision, "--", "src/rRTSPServer", "src/static", "scripts/pack_fw.sh",
+         "scripts/local-stock-init.py"],
+        capture_output=True,
+    ).stdout
+
+
 def build_identity(source, policy):
     return {"source_sha": source,
             "build_kind": ("patched-baseline" if policy else
@@ -229,6 +240,8 @@ def local(args):
     lock = json.loads(raw)
     validate_lock(lock, args.source)
     policy = remediation_policy(getattr(args, "approved_patch_sha256", None), args.source)
+    overlay = local_profile_patch(actual) if getattr(args, "local_profile", False) else b""
+    require(not getattr(args, "local_profile", False) or (policy and overlay), "FW-002 requires the reviewed FW-001 remediation")
     with tempfile.TemporaryDirectory(prefix="fw008-", dir=args.temp_root) as temp:
         stage = Path(temp) / "inputs"
         stage.mkdir()
@@ -261,6 +274,8 @@ def local(args):
             for name in ("remediation.py", "remediation.patch"):
                 shutil.copyfile(ROOT / "ci/fw008" / name, stage / name)
             (stage / "remediation.json").write_text(json.dumps(policy))
+        if overlay:
+            (stage / "local-profile.patch").write_bytes(overlay)
         if module:
             (stage / "diagnostic-module").write_text(module + "\n")
         with (output / "private-build.log").open("wb") as log:
@@ -283,7 +298,10 @@ def local(args):
         entrypoint = actual
         (output / "metadata.json").write_text(json.dumps({
             "target": "y203c", **build_identity(args.source, policy), "entrypoint_sha": entrypoint,
-            "workflow_sha": None, "lock_sha256": args.approved_lock_sha256,
+            **({"build_kind": "fw002-local-profile"} if overlay else {}),
+            "workflow_sha": None,
+            "local_profile_revision": actual if overlay else None,
+            "local_profile_patch_sha256": hashlib.sha256(overlay).hexdigest() if overlay else None, "lock_sha256": args.approved_lock_sha256,
             "submodules": lock["submodules"], "builder_image": lock["image_id"],
             "output_sha256": checksums, "release_approved": False,
             "baseline_archive_aliases": args.source == BASE,
@@ -304,6 +322,7 @@ def main():
     parser.add_argument("--diagnostic-module", choices=["jq", "rRTSPServer"])
     parser.add_argument("--source", default=BASE)
     parser.add_argument("--public", action="store_true")
+    parser.add_argument("--local-profile", action="store_true")
     parser.add_argument("--lock", type=Path)
     parser.add_argument("--inputs", type=Path)
     parser.add_argument("--approved-lock-sha256")
@@ -317,6 +336,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.public:
+            require(not args.local_profile, "FW-002 builds require approved private inputs")
             public_preflight(args.source, args.mode)
         else:
             local(args)

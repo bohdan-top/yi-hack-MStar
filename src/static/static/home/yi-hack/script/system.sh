@@ -1,380 +1,49 @@
 #!/bin/sh
 
-CONF_FILE="etc/system.conf"
-
-YI_PREFIX="/home/app"
-YI_HACK_PREFIX="/home/yi-hack"
-START_STOP_SCRIPT=$YI_HACK_PREFIX/script/service.sh
-
-YI_HACK_VER=$(cat /home/yi-hack/version)
-MODEL_SUFFIX=$(cat /home/yi-hack/model_suffix)
-
-get_config()
-{
-    key=$1
-    awk -v key="$1" 'index($0, key "=") == 1 { n++; value=substr($0, length(key)+2) } END { if (n == 1) print value }' "$YI_HACK_PREFIX/$CONF_FILE"
-}
-
-start_buffer()
-{
-    # Trick to start circular buffer filling
-    ./cloud &
-    IDX=`hexdump -n 16 /dev/fshare_frame_buf | awk 'NR==1{print $8}'`
-    N=0
-    while [ "$IDX" -eq "0000" ] && [ $N -lt 60 ]; do
-        IDX=`hexdump -n 16 /dev/fshare_frame_buf | awk 'NR==1{print $8}'`
-        N=$(($N+1))
-        sleep 0.2
-    done
-    killall cloud
-    ipc_cmd -x
-}
-
-log()
-{
-    if [ "$DEBUG_LOG" == "yes" ]; then
-        echo $1 >> /tmp/sd/hack_debug.log
-
-        if [ "$2" == "1" ]; then
-            echo "" >> /tmp/sd/hack_debug.log
-            ps >> /tmp/sd/hack_debug.log
-            echo "" >> /tmp/sd/hack_debug.log
-            free >> /tmp/sd/hack_debug.log
-            echo "" >> /tmp/sd/hack_debug.log
-        fi
-    fi
-}
-
-DEBUG_LOG=no # Never log process arguments containing RTSP credentials.
-rm -f /tmp/sd/hack_debug.log
-
-log "Starting system.sh"
-
-export PATH=$PATH:/home/base/tools:/home/yi-hack/bin:/home/yi-hack/sbin
-export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/home/lib:/home/yi-hack/lib
-
+YI_HACK_PREFIX=/home/yi-hack
+YI_PREFIX=/home/app
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin:/home/base/tools:$YI_HACK_PREFIX/bin:$YI_HACK_PREFIX/sbin
+export LD_LIBRARY_PATH=/home/lib:$YI_HACK_PREFIX/lib
+umask 077
+ulimit -c 0
 ulimit -s 1024
 
-if [ -d /sys/class/net/eth0/ ]; then
-    echo 1500 > /sys/class/net/eth0/mtu
-fi
-if [ -d /sys/class/net/wlan0/ ]; then
-    echo 1500 > /sys/class/net/wlan0/mtu
-fi
+"$YI_HACK_PREFIX/script/check_conf.sh" || exit 1
+touch /tmp/snapshot.disabled
+hostname -F "$YI_HACK_PREFIX/etc/hostname"
 
-mount --bind /home/yi-hack/script/wifidhcp.sh /home/app/script/wifidhcp.sh
-mount --bind /home/yi-hack/script/ethdhcp.sh /home/app/script/ethdhcp.sh
+mount --bind "$YI_HACK_PREFIX/script/wifidhcp.sh" "$YI_PREFIX/script/wifidhcp.sh" || exit 1
+mount --bind "$YI_HACK_PREFIX/script/ethdhcp.sh" "$YI_PREFIX/script/ethdhcp.sh" || exit 1
 
-# Remove core files, if any
-rm -f $YI_PREFIX/core
-rm -f $YI_HACK_PREFIX/bin/core
-rm -f $YI_HACK_PREFIX/script/core
-rm -f $YI_HACK_PREFIX/www/core
-rm -f $YI_HACK_PREFIX/www/cgi-bin/core
-rm -f $YI_HACK_PREFIX/core
-
-if [ ! -L /home/yi-hack-v4 ]; then
-    ln -s $YI_HACK_PREFIX /home/yi-hack-v4
-fi
-
-touch /tmp/httpd.conf
-
-# Restore configuration after a firmware upgrade
-if [ -f $YI_HACK_PREFIX/.fw_upgrade_in_progress ]; then
-    for f in `ls /tmp/sd/.fw_upgrade/*.conf`; do
-        fb="${f##*/}"
-        if [ "$fb" == "proxychains.conf" ]; then
-            cat /tmp/sd/.fw_upgrade/$fb > $YI_HACK_PREFIX/etc/$fb
-        else
-            cp -f /tmp/sd/.fw_upgrade/$fb $YI_HACK_PREFIX/etc/
-        fi
-    done
-    chmod 0600 $YI_HACK_PREFIX/etc/*.conf || exit 1
-    if [ -f /tmp/sd/.fw_upgrade/hostname ]; then
-        cp -f /tmp/sd/.fw_upgrade/hostname $YI_HACK_PREFIX/etc/
-        chmod 0644 $YI_HACK_PREFIX/etc/hostname
-    fi
-    if [ -f /tmp/sd/.fw_upgrade/TZ ]; then
-        cp -f /tmp/sd/.fw_upgrade/TZ $YI_HACK_PREFIX/etc/
-        chmod 0644 $YI_HACK_PREFIX/etc/TZ
-    fi
-    if [ -f /tmp/sd/.fw_upgrade/passwd ]; then
-        cp -f /tmp/sd/.fw_upgrade/passwd $YI_HACK_PREFIX/etc/
-        chmod 0644 $YI_HACK_PREFIX/etc/passwd
-    fi
-    rm $YI_HACK_PREFIX/.fw_upgrade_in_progress
-fi
-
-$YI_HACK_PREFIX/script/check_conf.sh || exit 1
-
-hostname -F $YI_HACK_PREFIX/etc/hostname
-
-if [ -f $YI_HACK_PREFIX/etc/TZ ]; then
-    TZ_TMP=`cat $YI_HACK_PREFIX/etc/TZ`
-fi
-
-# HTTP is disabled; do not generate a second plaintext credential file.
-
-PASSWORD_MD5='$1$$qRPK7m23GJusamGpoGLby/'
-if [[ x$(get_config SSH_PASSWORD) != "x" ]] ; then
-    log "Setting SSH password"
-    SSH_PASSWORD=$(get_config SSH_PASSWORD)
-    PASSWORD_MD5="$(echo "${SSH_PASSWORD}" | mkpasswd --method=MD5 --stdin)"
-fi
-CUR_PASSWORD_MD5=$(awk -F":" '$1 != "" { print $2 } ' $YI_HACK_PREFIX/etc/passwd)
-if [[ x$CUR_PASSWORD_MD5 != x$PASSWORD_MD5 ]] ; then
-    sed -i 's|^\(root:\)[^:]*:|root:'${PASSWORD_MD5}':|g' "$YI_HACK_PREFIX/etc/passwd"
-fi
-
-case $(get_config RTSP_PORT) in
-    ''|*[!0-9]*) RTSP_PORT=554 ;;
-    *) RTSP_PORT=$(get_config RTSP_PORT) ;;
+cd "$YI_PREFIX" || exit 1
+RTSP_AUDIO=$(awk -F= '$1 == "RTSP_AUDIO" { count++; value=$2 } END { if (count == 1) print value }' "$YI_HACK_PREFIX/etc/system.conf")
+case "$RTSP_AUDIO" in
+    aac|alaw|ulaw|pcm|yes)
+        touch /tmp/audio_fifo.requested /tmp/audio_fifo_mono_8khz.requested
+        ;;
 esac
-case $(get_config HTTPD_PORT) in
-    ''|*[!0-9]*) HTTPD_PORT=80 ;;
-    *) HTTPD_PORT=$(get_config HTTPD_PORT) ;;
-esac
+LD_PRELOAD="$YI_HACK_PREFIX/lib/ipc_multiplex.so" ./dispatch &
+sleep 3
+LD_LIBRARY_PATH="$YI_HACK_PREFIX/lib:/lib:/home/lib:/home/ms:/home/app/locallib" ./rmm &
+sleep 4
 
-log "Starting yi processes" 1
-if [[ $(get_config DISABLE_CLOUD) == "no" ]] ; then
-    (
-        if [ $(get_config RTSP_AUDIO) != "no" ]; then
-            touch /tmp/audio_fifo.requested
-            touch /tmp/audio_fifo_mono_8khz.requested
-        fi
-        if [ $(get_config SPEAKER_AUDIO) != "no" ]; then
-            touch /tmp/audio_in_fifo.requested
-        fi
-        cd /home/app
-        killall dispatch
-        LD_PRELOAD=/home/yi-hack/lib/ipc_multiplex.so ./dispatch &
-        sleep 3
-        if [ $(get_config TIME_OSD) == "yes" ]; then
-            # Enable time osd
-            set_tz_offset -c osd -o on
-        fi
-        LD_LIBRARY_PATH="/home/yi-hack/lib:/lib:/home/lib:/home/ms:/home/app/locallib" ./rmm &
-        sleep 4
-        dd if=/tmp/audio_fifo of=/dev/null bs=1 count=8192
-        if [[ $(get_config TIME_OSD) == "yes" ]] ; then
-            (sleep 30; export TZP=`TZ=$TZ_TMP date +%z`; export TZP=${TZP:0:3}:${TZP:3:2}; export TZ=GMT$TZP; ./mp4record) &
-        else
-            ./mp4record &
-        fi
-        ./cloud &
-        ./p2p_tnp &
-        ./oss &
-        if [ -f ./oss_fast ]; then
-            ./oss_fast &
-        fi
-        if [ -f ./oss_lapse ]; then
-            ./oss_lapse &
-        fi
-        (sleep 30; ./watch_process) &
-    )
-else
-    (
-        while read -r line
-        do
-            echo "127.0.0.1    $line" >> /etc/hosts
-        done < $YI_HACK_PREFIX/script/blacklist/url
+# The stock cloud process starts the encoder's shared buffer. Stop only
+# this instance after initialization and never start a persistent cloud service.
+./cloud &
+buffer_pid=$!
+for i in $(seq 1 60); do
+    index=$(hexdump -n 16 /dev/fshare_frame_buf | awk 'NR == 1 { print $8 }')
+    case "$index" in
+        ''|0000) sleep 0.2 ;;
+        *) break ;;
+    esac
+done
+kill -KILL "$buffer_pid" 2>/dev/null
+wait "$buffer_pid" 2>/dev/null
 
-        while read -r line
-        do
-            route add -host $line reject
-        done < $YI_HACK_PREFIX/script/blacklist/ip
-
-        if [ $(get_config RTSP_AUDIO) != "no" ]; then
-            touch /tmp/audio_fifo.requested
-            touch /tmp/audio_fifo_mono_8khz.requested
-        fi
-        if [ $(get_config SPEAKER_AUDIO) != "no" ]; then
-            touch /tmp/audio_in_fifo.requested
-        fi
-        cd /home/app
-        killall dispatch
-        LD_PRELOAD=/home/yi-hack/lib/ipc_multiplex.so ./dispatch &
-        sleep 3
-        if [ $(get_config TIME_OSD) == "yes" ]; then
-            # Enable time osd
-            set_tz_offset -c osd -o on
-        fi
-        LD_LIBRARY_PATH="/home/yi-hack/lib:/lib:/home/lib:/home/ms:/home/app/locallib" ./rmm &
-        sleep 4
-        dd if=/tmp/audio_fifo of=/dev/null bs=1 count=8192
-        # Trick to start circular buffer filling
-        start_buffer
-        if [[ $(get_config REC_WITHOUT_CLOUD) == "yes" ]] ; then
-            if [[ $(get_config TIME_OSD) == "yes" ]] ; then
-                (sleep 30; export TZP=`TZ=$TZ_TMP date +%z`; export TZP=${TZP:0:3}:${TZP:3:2}; export TZ=GMT$TZP; ./mp4record) &
-            else
-                ./mp4record &
-            fi
-        fi
-        ./cloud &
-    )
+ipc_cmd -x
+"$YI_HACK_PREFIX/script/service.sh" mp4record start || exit 1
+if "$YI_HACK_PREFIX/script/service.sh" rtsp start; then
+    "$YI_HACK_PREFIX/script/wd.sh" >/dev/null &
 fi
-
-log "Yi processes started successfully" 1
-
-if [ -f $YI_HACK_PREFIX/etc/TZ ]; then
-    export TZ=`cat $YI_HACK_PREFIX/etc/TZ`
-fi
-
-if [[ $(get_config HTTPD) == "yes" ]] ; then
-    log "Starting http"
-    httpd -p $HTTPD_PORT -h $YI_HACK_PREFIX/www/ -c /tmp/httpd.conf
-fi
-
-if [[ $(get_config TELNETD) == "yes" ]] ; then
-    telnetd
-fi
-
-if [[ $(get_config FTPD) == "yes" ]] ; then
-    log "Starting ftp"
-    $START_STOP_SCRIPT ftpd start
-fi
-
-if [[ $(get_config SSHD) == "yes" ]] ; then
-    log "Starting sshd"
-    dropbear -R
-fi
-
-if [[ $(get_config NTPD) == "yes" ]] ; then
-    log "Starting ntp"
-    # Wait until all the other processes have been initialized
-    sleep 5 && ntpd -p $(get_config NTP_SERVER) &
-fi
-
-# FW-002: MQTT is outside the fixed local-only profile.
-
-sleep 5
-
-if [[ $RTSP_PORT != "554" ]] ; then
-    D_RTSP_PORT=:$RTSP_PORT
-fi
-
-if [[ $HTTPD_PORT != "80" ]] ; then
-    D_HTTPD_PORT=:$HTTPD_PORT
-fi
-
-if [[ $(get_config ONVIF_WM_SNAPSHOT) == "yes" ]] ; then
-    WATERMARK="&watermark=yes"
-fi
-
-if [[ $(get_config SNAPSHOT) == "no" ]] ; then
-    touch /tmp/snapshot.disabled
-fi
-
-if [[ $(get_config SNAPSHOT_LOW) == "yes" ]] ; then
-    touch /tmp/snapshot.low
-fi
-
-if [[ $(get_config RTSP) == "yes" ]] ; then
-    log "Starting rtsp"
-    $START_STOP_SCRIPT rtsp start || log "RTSP provisioning rejected"
-fi
-
-if [[ $(get_config ONVIF) == "yes" ]] ; then
-    log "Starting onvif"
-    $START_STOP_SCRIPT onvif start
-
-    if [[ $(get_config ONVIF_WSDD) == "yes" ]] ; then
-        $START_STOP_SCRIPT wsdd start
-    fi
-fi
-
-if [[ $(get_config HTTPD) == "yes" ]] ; then
-    mkdir -p /tmp/mdns.d
-    echo -e "type _http._tcp\nport $HTTPD_PORT\n" > /tmp/mdns.d/http.service
-fi
-if [[ $(get_config SSHD) == "yes" ]] ; then
-    mkdir -p /tmp/mdns.d
-    echo -e "type _ssh._tcp\nport 22\n" > /tmp/mdns.d/ssh.service
-fi
-if [[ $(get_config MDNSD) == "yes" ]] ; then
-    MAC_ADDR=$(ifconfig wlan0 | awk '/HWaddr/{print substr($5,1)}')
-    mkdir -p /tmp/mdns.d
-    echo -e "type _yi-hack._tcp\nport $HTTPD_PORT\ntxt mac=$MAC_ADDR\n" > /tmp/mdns.d/yi-hack.service
-    /home/yi-hack/sbin/mdnsd /tmp/mdns.d
-fi
-
-if [[ $(get_config TIME_OSD) == "yes" ]] ; then
-    $YI_HACK_PREFIX/script/update_osd_tz.sh
-fi
-
-log "Starting crontab"
-# Add crontab
-FREE_SPACE=$(get_config FREE_SPACE)
-case "$FREE_SPACE" in
-    ''|*[!0-9]*) FREE_SPACE=0 ;;
-esac
-mkdir -p /var/spool/cron/crontabs/
-# Discard restored/custom cron entries; only firmware-owned jobs are allowed.
-: > /var/spool/cron/crontabs/root || exit 1
-if [[ $(get_config TIME_OSD) == "yes" ]] ; then
-    echo "1 * * * * /home/yi-hack/script/update_osd_tz.sh" >> /var/spool/cron/crontabs/root
-fi
-if [[ $(get_config SNAPSHOT) == "yes" ]] && [[ $(get_config SNAPSHOT_VIDEO) == "yes" ]] ; then
-    echo "* * * * * /home/yi-hack/script/thumb.sh cron" >> /var/spool/cron/crontabs/root
-fi
-if [ "$FREE_SPACE" != "0" ]; then
-    echo "0 * * * * sleep 20; /home/yi-hack/script/clean_records.sh $FREE_SPACE" >> /var/spool/cron/crontabs/root
-fi
-if [[ $(get_config FTP_UPLOAD) == "yes" ]] ; then
-    echo "* * * * * sleep 40; /home/yi-hack/script/ftppush.sh cron" >> /var/spool/cron/crontabs/root
-fi
-if [[ $(get_config TIMELAPSE) == "yes" ]] ; then
-    DT=$(get_config TIMELAPSE_DT)
-    OFF=""
-    CRDT=""
-    if [ "$DT" == "1" ]; then
-        CRDT="* * * * *"
-    elif [ "$DT" == "2" ] || [ "$DT" == "3" ] || [ "$DT" == "4" ] || [ "$DT" == "5" ] || [ "$DT" == "6" ] || [ "$DT" == "10" ] || [ "$DT" == "15" ] || [ "$DT" == "20" ] || [ "$DT" == "30" ]; then
-        CRDT="*/$DT * * * *"
-    elif [ "$DT" == "60" ]; then
-        CRDT="0 * * * *"
-    elif [ "$DT" == "120" ] || [ "$DT" == "180" ] || [ "$DT" == "240" ] || [ "$DT" == "360" ]; then
-        DTF=$(($DT/60))
-        CRDT="* */$DTF * * *"
-    elif [ "$DT" == "1440" ]; then
-        CRDT="0 0 * * *"
-    elif [ "${DT:0:4}" == "1440" ]; then
-        if [ "${DT:4:1}" == "+" ]; then
-            OFF="${DT:5:10}"
-            if [ ! -z $OFF ]; then
-                case $OFF in
-                    ''|*[!0-9]* )
-                        OFF_OK=0;;
-                    * )
-                        OFF_OK=1;;
-                esac
-                if [ "$OFF_OK" == "1" ] && [ $OFF -le 1440 ]; then
-                    OFF_H=$(($OFF/60))
-                    OFF_M=$(($OFF%60))
-                    CRDT="$OFF_M $OFF_H * * *"
-                fi
-            fi
-        fi
-    fi
-    if [[ $(get_config TIMELAPSE_FTP) == "yes" ]] ; then
-        echo "$CRDT sleep 30; /home/yi-hack/script/time_lapse.sh yes" >> /var/spool/cron/crontabs/root
-    else
-        if [ ! -z "$CRDT" ]; then
-            echo "$CRDT sleep 30; /home/yi-hack/script/time_lapse.sh no" >> /var/spool/cron/crontabs/root
-        fi
-        VDT=$(get_config TIMELAPSE_VDT)
-        if [ ! -z "$VDT" ]; then
-            echo "$(get_config TIMELAPSE_VDT) /home/yi-hack/script/create_avi.sh /tmp/sd/record/timelapse 1920x1080 5" >> /var/spool/cron/crontabs/root
-        fi
-    fi
-fi
-/usr/sbin/crond -c /var/spool/cron/crontabs/
-
-# FW-002: MQTT discovery is disabled.
-
-unset TZ
-
-# FW-002: never execute an untrusted SD startup hook.
-
-log "system.sh completed" 1
+exit 0
