@@ -17,3 +17,7 @@ Versioned inventory/SBOM and advisory disposition; high-risk reachable defects f
 ## Deliverables
 
 Implementation PR (where applicable), test commands and results, sanitized evidence, residual risks and explicit NOT VERIFIED items. Link back to the [roadmap](../docs/firmware-roadmap.md). No device changes without explicit owner approval.
+
+## Follow-up: stock Wi-Fi supplicant / KRACK
+
+Deferred from FW-002 by explicit owner decision on 2026-12-02. Nonblocking for the isolated private 0.1.0 deployment; protection remains NOT VERIFIED. Record the exact stock supplicant binary hash and relevant driver integration, establish applicable key-reinstallation fixes from reviewed evidence, or verify an applicable AP-side mitigation; if neither suffices, evaluate the smallest compatible patched replacement. Revalidate Wi-Fi association and relevant protection before claiming resolution. Do not equate VLAN/WAN isolation with radio-layer protection. Reassess the exception before broader distribution or deployment outside the approved private isolated profile. See the [hostap advisory](https://w1.fi/security/2017-1/wpa-packet-number-reuse-with-replayed-messages.txt).
