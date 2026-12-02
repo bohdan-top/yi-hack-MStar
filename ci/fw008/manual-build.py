@@ -130,13 +130,26 @@ def remediation_policy(approved_digest, source):
             "source_date_epoch": SOURCE_DATE_EPOCH, "build_kind": "patched-baseline"}
 
 
+LOCAL_PROFILE_PATHS = ("src/rRTSPServer", "src/static", "scripts/pack_fw.sh",
+                       "scripts/local-stock-init.py")
+
+
+def require_pristine_local_profile(root):
+    # The focused fixtures read working-tree source; the build uses a commit.
+    status = command(
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all",
+         "--ignored", "--", *LOCAL_PROFILE_PATHS],
+        capture_output=True, text=True,
+    ).stdout
+    require(not status, "FW-002 tested firmware sources must be pristine")
+
+
 def local_profile_patch(revision):
     # Apply only firmware changes from the reviewed checkout to the approved
     # pristine source bundle. No working tree bytes or new inputs enter the build.
     return command(
         ["git", "-C", str(ROOT), "diff", "--binary", "--no-ext-diff", "--no-textconv",
-         BASE, revision, "--", "src/rRTSPServer", "src/static", "scripts/pack_fw.sh",
-         "scripts/local-stock-init.py"],
+         BASE, revision, "--", *LOCAL_PROFILE_PATHS],
         capture_output=True,
     ).stdout
 
