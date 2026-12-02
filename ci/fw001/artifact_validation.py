@@ -385,6 +385,16 @@ def official_differences(candidate, reference, reviewed):
     rows = difference(candidate, reference)
     for row in rows:
         image, path = row['image'], row['path']
+        candidate_delta = reviewed.get('local_profile', {}).get((image, path))
+        if candidate_delta:
+            left, right = candidate[image].get(path), reference[image].get(path)
+            expected_reference = candidate_delta['reference']
+            actual_reference = signature(right) if right else None
+            if (left is not None and signature(left) == tuple(candidate_delta['candidate'])
+                    and actual_reference == (tuple(expected_reference) if expected_reference else None)):
+                row['official_explanations'] = {'local_profile': candidate_delta['reason']}
+                row['unexplained_fields'] = []
+                continue
         if row['change'] in ('only_left', 'only_right'):
             row['unexplained_fields'] = ['presence']
             continue
@@ -414,7 +424,7 @@ def official_differences(candidate, reference, reviewed):
     return rows
 
 
-def reviewed_differences():
+def reviewed_differences(local_profile=None):
     # This file is reviewed and versioned with the validator. There is no
     # runtime override or caller-provided exception list.
     raw = Path(__file__).with_name('official-differences.json').read_bytes()
@@ -426,7 +436,25 @@ def reviewed_differences():
              for image, entries in data['modes'].items() for path, pair in entries.items()}
     contents = {(item['image'], item['path'], item['candidate_sha256'], item['reference_sha256']): item['reason']
                 for item in data['contents']}
-    return dict(modes=modes, contents=contents, sha256=digest)
+    result = dict(modes=modes, contents=contents, sha256=digest)
+    if local_profile:
+        # The approved entrypoint includes this versioned ledger. Its permitted
+        # changes are exact file signatures tied to one immutable overlay.
+        path = Path(__file__).parent.parent / 'fw002' / 'official-differences.json'
+        profile_bytes = path.read_bytes()
+        profile = json.loads(profile_bytes)
+        fs.check(profile['reference_sha256'] == REFERENCE_SHA256 and
+                 profile['local_profile_patch_sha256'] == local_profile,
+                 'FW-002 difference review does not match the candidate and reference')
+        deltas = {}
+        for item in profile['files']:
+            key = (item['image'], item['path'])
+            fs.check(key not in deltas, 'Duplicate reviewed FW-002 path')
+            fs.check(item['candidate'][0] in (0o100600, 0o100644, 0o100700, 0o100755) and
+                     item['candidate'][1:3] == [0, 0], 'Unsafe reviewed FW-002 file mode or owner')
+            deltas[key] = item
+        result.update(local_profile=deltas, local_profile_sha256=hashlib.sha256(profile_bytes).hexdigest())
+    return result
 
 
 def repeat_artifact_matches(primary, repeat):
@@ -437,10 +465,10 @@ def repeat_artifact_matches(primary, repeat):
             for name in (*CANDIDATE_LIMITS, 'y203c_0.5.8.tgz')}
 
 
-def validate_pair(primary_folder,repeat_folder,reference_folder):
+def validate_pair(primary_folder,repeat_folder,reference_folder,local_profile=None):
     fs.check(primary_folder.resolve()!=repeat_folder.resolve(),'Independent output directories required')
     primary,repeat,ref=tree(primary_folder),tree(repeat_folder),tree(reference_folder)
-    reviewed = reviewed_differences()
+    reviewed = reviewed_differences(local_profile)
     result=dict(primary_structure=fs.inspect_firmware_pair(primary_folder),repeat_structure=fs.inspect_firmware_pair(repeat_folder),
         reference_structure=fs.inspect_firmware_pair(reference_folder),
         official_comparison=official_differences(primary,ref,reviewed),
@@ -449,6 +477,14 @@ def validate_pair(primary_folder,repeat_folder,reference_folder):
         repeat_artifact_matches=repeat_artifact_matches(primary_folder,repeat_folder),
         official_differences_sha256=reviewed['sha256'],
         release_approved=False,hardware_runtime_tested=False)
+    if local_profile:
+        result['local_profile_differences_sha256'] = reviewed['local_profile_sha256']
+        result['missing_profile_deltas'] = [
+            [image, path] for (image, path), item in reviewed['local_profile'].items()
+            if any(path not in candidate[image] or
+                   signature(candidate[image][path]) != tuple(item['candidate'])
+                   for candidate in (primary, repeat))
+        ]
     result['repeat_differences_explained']=explained(result['repeat_comparison'])
     for prefix in ('official', 'repeat_official'):
         result[prefix+'_differences_explained'] = not any(
@@ -458,11 +494,11 @@ def validate_pair(primary_folder,repeat_folder,reference_folder):
     passed = (result['primary_abi']['passed'] and result['repeat_abi']['passed']
               and all(result['repeat_artifact_matches'].values()) and result['repeat_differences_explained']
               and result['official_differences_explained'] and result['repeat_official_differences_explained']
-              and not result['missing_reference_hack_elf'])
+              and not result['missing_reference_hack_elf'] and not result.get('missing_profile_deltas'))
     result['status'] = 'PASS' if passed else 'BLOCKED'
     return result
 
-def validate_archive_pair(primary_folder,repeat_folder,archive_path,stage_root):
+def validate_archive_pair(primary_folder,repeat_folder,archive_path,stage_root,local_profile=None):
     fs.check(archive_path is not None,'Supply the independently verified official reference archive')
     fs.check(not archive_path.is_symlink() and hashlib.sha256(archive_path.read_bytes()).hexdigest()==REFERENCE_SHA256,'Official reference digest mismatch')
     with tempfile.TemporaryDirectory(prefix='fw001-reference-',dir=stage_root) as tmp:
@@ -474,7 +510,7 @@ def validate_archive_pair(primary_folder,repeat_folder,archive_path,stage_root):
                 fs.check(0<member.size<=CANDIDATE_LIMITS[member.name],'Reference member exceeds limit')
                 (folder/member.name).write_bytes(archive.extractfile(member).read())
         verify_reference(archive_path,folder)
-        return validate_pair(primary_folder,repeat_folder,folder)
+        return validate_pair(primary_folder,repeat_folder,folder,local_profile)
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('primary',type=Path);ap.add_argument('--repeat',type=Path)
@@ -482,6 +518,7 @@ def main():
     ap.add_argument('--reference-archive',type=Path)
     ap.add_argument('--lock',type=Path);ap.add_argument('--approved-entrypoint');ap.add_argument('--approved-lock-sha256')
     ap.add_argument('--approved-patch-sha256')
+    ap.add_argument('--local-profile',action='store_true')
     ap.add_argument('--cpus',type=int,default=1);ap.add_argument('--memory-gib',type=int,default=8)
     args=ap.parse_args();started=time.monotonic(); primary=tree(args.primary); ref=tree(args.reference)
     provenance=None
@@ -498,6 +535,11 @@ def main():
                  image=lock['image_id'],cpus=args.cpus,memory_gib=args.memory_gib)
         policy=runner.fw.remediation_policy(args.approved_patch_sha256,runner.fw.BASE)
         if policy:key['patch']=policy['patch_sha256']
+        if args.local_profile:
+            overlay = runner.fw.local_profile_patch(args.approved_entrypoint)
+            runner.require(policy and overlay, 'FW-002 requires the reviewed remediation and overlay')
+            key['local_profile_revision'] = args.approved_entrypoint
+            key['local_profile_patch_sha256'] = hashlib.sha256(overlay).hexdigest()
         runner.require(args.repeat is not None and args.primary.resolve()!=args.repeat.resolve(),'Independent output directories required')
         provenance=dict(key=key,primary_sha256=runner.verify_outputs(args.primary,key),repeat_sha256=runner.verify_outputs(args.repeat,key))
         observations = [json.loads((folder/'metadata.json').read_text()).get('observation_id')
@@ -517,7 +559,7 @@ def main():
         result.update(repeat_structure=fs.inspect_firmware_pair(args.repeat),repeat_comparison=difference(primary,repeat),repeat_abi=abi(repeat))
         result['repeat_differences_explained']=explained(result['repeat_comparison'])
     if provenance:
-        result=validate_pair(args.primary,args.repeat,args.reference)
+        result=validate_pair(args.primary,args.repeat,args.reference,key.get('local_profile_patch_sha256'))
         result['verified_build_provenance']=provenance
         if not args.reference_archive:result['status']='BLOCKED'
     result['elapsed_seconds']=round(time.monotonic()-started,3)

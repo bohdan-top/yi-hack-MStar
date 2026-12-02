@@ -1,6 +1,6 @@
 # Firmware roadmap — y203c local-first fork
 
-Status: FW-001 baseline build validated and merged; FW-002 minimum local-only baseline planned. No hardware installation or validation yet.
+Status: FW-001 baseline build validated and merged; FW-002 local-only candidate in review. No hardware installation or validation yet.
 
 ## Goal and constraints
 

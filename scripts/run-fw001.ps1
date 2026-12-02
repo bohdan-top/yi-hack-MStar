@@ -130,7 +130,7 @@ try {
             '--approved-lock-sha256',$ApprovedLockSha256,'--cpus',"$CpuLimit",'--memory-gib',"$MemoryGB")
     }
     if ($LocalProfile) {
-        if ($ValidateOnly -or $DiagnosticModule) { throw 'INCOMPATIBLE_LOCAL_PROFILE_FLAGS' }
+        if ($DiagnosticModule) { throw 'INCOMPATIBLE_LOCAL_PROFILE_FLAGS' }
         $argsList += '--local-profile'
     }
     if ($Clean) { $argsList += '--clean' }

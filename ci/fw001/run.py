@@ -376,7 +376,8 @@ def run(args, report):
                 report["repeat_image_structure"][n]["content_manifest_sha256"] for n in image_structure.CANDIDATE_LIMITS}
             def validate_artifacts():
                 report["artifact_validation"] = artifact_validation.validate_archive_pair(
-                    first[0], second[0], args.reference_archive, args.stage_root)
+                    first[0], second[0], args.reference_archive, args.stage_root,
+                    key.get("local_profile_patch_sha256"))
                 require(report["artifact_validation"]["status"] == "PASS", "Artifact validation incomplete")
 
             stage("firmware artifact validation", validate_artifacts)
