@@ -35,8 +35,8 @@ start_rtsp()
     [ "${#user}" -le 64 ] && [ "${#password}" -le 64 ] || return 1
     case "$stream" in high|low|both) ;; *) return 1 ;; esac
     case "$audio" in no|aac|alaw|ulaw|pcm|yes) ;; *) return 1 ;; esac
-    case "$port" in ''|0*|*[!0-9]*) return 1 ;; esac
-    [ "${#port}" -le 5 ] && [ "$port" -le 65535 ] || return 1
+    # The independent firewall contract permits only TCP 554.
+    [ "$port" = 554 ] || return 1
     case "$nr" in ''|*[!0-9]*) return 1 ;; esac
     [ "${#nr}" -le 2 ] && [ "$nr" -le 30 ] || return 1
 
