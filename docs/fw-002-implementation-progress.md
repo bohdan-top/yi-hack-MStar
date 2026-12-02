@@ -67,9 +67,10 @@ Avoid restoring old SD upgrade backups over the live configuration.
 
 | Component and observed version | Disposition for this profile |
 | --- | --- |
-| Standard rRTSPServer and LIVE555 2023.01.19 | The native RTSP TCP parser is reachable from the authorized phone. The patched server requires Digest authentication for initial media requests and existing session commands, rejects RTP over UDP and never dispatches RTSP-over-HTTP tunneling. These changes cover the session authorization behavior described in [CVE-2026-41470](https://security-tracker.debian.org/tracker/CVE-2026-41470) and remove the HTTP/mixed-transport paths associated with [CVE-2026-38998](https://nvd.nist.gov/vuln/detail/CVE-2026-38998). The base server registers fixed H.264 and optional audio FIFOs, with no Matroska or arbitrary filesystem media lookup. [CVE-2023-37117](https://www.cve.org/CVERecord?id=CVE-2023-37117) reports a critical SETUP defect in 2023.05.10 and upstream's June 14 note describes a Matroska parser fix. The broader applicability to the exact January RTSP server is unverified. Keep candidate acceptance open until that scope is confirmed. [LIVE555 changelog](https://download.live555.com/changelog.txt) |
+| Standard rRTSPServer and LIVE555 2023.01.19 | The native RTSP TCP parser is reachable from the authorized phone. The patched server requires Digest authentication for initial media requests and existing session commands, rejects RTP over UDP and never dispatches RTSP-over-HTTP tunneling. These changes cover the session authorization behavior described in [CVE-2026-41470](https://security-tracker.debian.org/tracker/CVE-2026-41470) and remove the HTTP/mixed-transport paths associated with [CVE-2026-38998](https://nvd.nist.gov/vuln/detail/CVE-2026-38998). The registered streams use fixed H.264 and audio FIFOs. The compiled daemon has no Matroska markers and never selects a filesystem media handler from the requested URL. The Matroska parser that the upstream and Fedora security reports tie to CVE-2023-37117 is outside those paths. [LIVE555 changelog](https://download.live555.com/changelog.txt), [Fedora security review](https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2023-37117) |
 | BusyBox 1.36.1 and stock Wi-Fi components | The candidate only uses BusyBox DHCPv4 on the isolated Wi-Fi network. The router and layer-2 policy must block untrusted DHCP senders because the client parser can receive unauthenticated replies. No DHCPv6 path is launched. The shipped shell utilities read firmware-controlled scripts and bounded provisioning data. The HTTP, Telnet and FTP applets have no service start path in this profile. [BusyBox tracker](https://security-tracker.debian.org/tracker/source-package/busybox) |
-| Stock y203c 4.5.0.0C_201910080934 | Proprietary per-component versions are unknown. Retain `dispatch`, `rmm`, `mp4record`, stock Wi-Fi components and a bounded `cloud` encoder-buffer bootstrap. Only the offline `cloudAPI_fake` is used. The packed init removes automatic package updates and the factory script. Recording media is mounted with no executable or device access, the closed dispatch factory path is masked, and the stock OTA entry point called by cloud returns failure. Verify actual outbound traffic, listeners, recording and media behavior in FW-012. |
+| Stock Wi-Fi supplicant | The packaged executable reports `wpa_supplicant v0.8.x`; the downstream patch level is unknown. The binary showed no Wi-Fi Direct/P2P control strings. The vendor advisory covers WPA key reuse on Wi-Fi clients, a radio-layer risk outside VLAN and WAN firewall enforcement. FW-002 readiness remains open until the target supplicant's protection is established or a verified mitigation is in place. [Hostap advisory](https://w1.fi/security/2017-1/wpa-packet-number-reuse-with-replayed-messages.txt) |
+| Stock y203c 4.5.0.0C_201910080934 | The retained proprietary application components have unknown individual versions. Retain `dispatch`, `rmm`, `mp4record`, stock Wi-Fi components and a bounded `cloud` encoder-buffer bootstrap. Only the offline `cloudAPI_fake` is used. The packed init removes automatic package updates and the factory script. Recording media is mounted with no executable or device access, the closed dispatch factory path is masked, and the stock OTA entry point called by cloud returns failure. Verify actual outbound traffic, listeners, recording and media behavior in FW-012. |
 | Web UI, CGI, discovery and administration | The stock and hack boot paths and the direct service script have no start path for the Web UI, CGI updater, SSH, Telnet, FTP, ONVIF, discovery, MQTT, proxy, upload or speaker. Upstream PRs [602](https://github.com/roleoroleo/yi-hack-MStar/pull/602), [603](https://github.com/roleoroleo/yi-hack-MStar/pull/603) and [606](https://github.com/roleoroleo/yi-hack-MStar/pull/606) address disabled CGI paths. The failure in [604](https://github.com/roleoroleo/yi-hack-MStar/pull/604) demonstrates why the former hosts blacklist cannot serve as the isolation boundary. The deployment must enforce external egress denial. |
 
 The Wi-Fi, proprietary RTP/audio pipeline and motion recording runtime remain
@@ -108,4 +109,37 @@ removes the stock update hooks and uses a pipe for the viewer credentials.
   Each entry records file bytes, mode, owner and group. The FW-001 policy
   continues to govern all other paths.
 
-Build and review status are tracked in [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5).
+### Offline build and artifact verification
+
+Two clean, isolated ARM builds of `535fb135b3cdde3ddead407d4ed10c40cf81b077`
+verified all 19 approved local inputs and downloaded zero bytes. Both
+containers passed the FW-001 isolation checks, including no network,
+read-only root and inputs, and the download guard. They used six CPUs,
+8 GiB of RAM and serial compilation.
+
+Both builds passed JFFS2 structure and payload checks, size ceilings,
+model and version checks, static ARM ABI, archive member verification,
+and provenance checks. Each of the three output hashes matched across
+the pair. The initial FW-001 official comparison flagged 17 intentional
+FW-002 changes. Read-only revalidation through the same pipeline passed
+against the pinned official release with the exact FW-002 difference
+ledger and zero unexplained differences.
+
+| Artifact | Bytes | SHA-256 shared by both builds |
+| --- | ---: | --- |
+| `home_y203c` | 10,492,224 | `c30af14a61988e01adb15df8986723e5d9582f0c53bdca9957aae72eaa4b8494` |
+| `sys_y203c` | 1,747,600 | `99b158ff8046a8019fda9c21106276051a290aff0a0480cbab90b4043353808c` |
+| `y203c_0.5.8.tgz` | 11,969,013 | `2ba5dbc72f59896fef49c4a5891f02c1e7d05d8c0424720f09fc5ab93ef290c6` |
+
+| Build input | Identity |
+| --- | --- |
+| Pristine upstream source | `c8582405b2c3c0e3b80219b0e71e21785a482867` |
+| FW-001 remediation patch SHA-256 | `c6b0969d06b82974e90566cecae3007757c0c1040723e10491f134822e25745d` |
+| FW-002 overlay SHA-256 | `fb33b57560ece20d736bded15a780293f0cc328ca67647a2e7430d6995c1a895` |
+| Input lock SHA-256 | `ea5cd6e0f4f9635b92eb5a4700cd5d9b70656faa9ac04549a9311a20cd33f73e` |
+| Builder image | `sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7` |
+| Official archive SHA-256 | `ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796` |
+
+Build validation passed. Independent review of the firmware changes and
+the stock Wi-Fi supplicant disposition remain open. The camera remains
+untouched. [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5)
