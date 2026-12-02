@@ -94,14 +94,8 @@ if [ "$(get_config RTSP)" != yes ] || [ "$(get_config RTSP_ALT)" != standard ]; 
     exit 1
 fi
 
-case $(get_config RTSP_PORT) in
-    ''|*[!0-9]*) RTSP_PORT=554 ;;
-    *) RTSP_PORT=$(get_config RTSP_PORT) ;;
-esac
-
-if [ ! -z $RTSP_PORT ]; then
-    RTSP_PORT_NUMBER=$RTSP_PORT
-fi
+[ "$(get_config RTSP_PORT)" = 554 ] || exit 1
+RTSP_PORT_NUMBER=554
 
 echo "$(date +'%Y-%m-%d %H:%M:%S') - Starting RTSP watchdog..." >> $LOG_FILE
 
