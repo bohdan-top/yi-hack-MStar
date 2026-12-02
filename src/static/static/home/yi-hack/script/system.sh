@@ -50,8 +50,8 @@ rm -f /tmp/sd/hack_debug.log
 
 log "Starting system.sh"
 
-export PATH=$PATH:/home/base/tools:/home/yi-hack/bin:/home/yi-hack/sbin:/tmp/sd/yi-hack/bin:/tmp/sd/yi-hack/sbin
-export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/home/lib:/home/yi-hack/lib:/tmp/sd/yi-hack/lib
+export PATH=$PATH:/home/base/tools:/home/yi-hack/bin:/home/yi-hack/sbin
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/home/lib:/home/yi-hack/lib
 
 ulimit -s 1024
 
@@ -255,12 +255,7 @@ if [[ $(get_config NTPD) == "yes" ]] ; then
     sleep 5 && ntpd -p $(get_config NTP_SERVER) &
 fi
 
-log "Starting mqtt services"
-$START_STOP_SCRIPT mqtt start
-if [[ $(get_config MQTT) == "yes" ]] ; then
-    $START_STOP_SCRIPT mqtt-config start
-    $YI_HACK_PREFIX/script/conf2mqtt.sh &
-fi
+# FW-002: MQTT is outside the fixed local-only profile.
 
 sleep 5
 
@@ -384,16 +379,10 @@ if [[ $(get_config TIMELAPSE) == "yes" ]] ; then
 fi
 /usr/sbin/crond -c /var/spool/cron/crontabs/
 
-# Add MQTT Advertise
-if [ -f "$YI_HACK_PREFIX/script/mqtt_advertise/startup.sh" ]; then
-    $YI_HACK_PREFIX/script/mqtt_advertise/startup.sh
-fi
+# FW-002: MQTT discovery is disabled.
 
 unset TZ
 
-log "Starting custom startup.sh"
-if [ -f "/tmp/sd/yi-hack/startup.sh" ]; then
-    /tmp/sd/yi-hack/startup.sh
-fi
+# FW-002: never execute an untrusted SD startup hook.
 
 log "system.sh completed" 1

@@ -275,7 +275,7 @@ do
         check_rtsp_go2rtc
     fi
     check_rmm
-    check_mqtt
+    # FW-002: do not restart MQTT in the local-only profile.
     check_wifi
 
     echo 1500 > /sys/class/net/eth0/mtu
