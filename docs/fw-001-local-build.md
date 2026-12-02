@@ -1,10 +1,10 @@
 # FW-001 — Windows local baseline runner (full build acceptance pending)
 
-The [latest validation](fw-001-patched-validation.md) records the completed
-report ACL repairs and offline module diagnostics. The approved patched build
-still embeds an explicit linker RPATH that blocks the jq ABI gate. The two
-RTSP diagnostics produced the same executable. Its machine code differs from
-the official release.
+The [full verification](fw-001-full-validation.md) records the current reviewed
+entrypoint, patch and input lock. Both patched firmware builds passed the static
+ARM ABI check and produced byte-identical artifacts. The pinned official image
+still blocks equivalence. The [earlier module diagnostics](fw-001-patched-validation.md)
+record the report ACL repairs and the original jq and RTSP findings.
 
 Owners and Allow principals remain restricted to the current account, SYSTEM
 and Administrators. The exact distro/swap VHD leaves additionally permit only
@@ -20,10 +20,10 @@ covers independently reviewed in-scope runner revisions.
 Supply the exact independently reviewed clean entrypoint SHA and the already
 approved patch digest using `-ApprovedEntrypoint` and `-ApprovedPatchSha256`.
 The technical identity checks remain unchanged.
-Use `-DiagnosticModule jq` once and `-DiagnosticModule rRTSPServer` twice first;
-each diagnostic call uses a fresh workspace, retains private module diagnostics,
-and explicitly reports that the full firmware build did not run. Omit the module
-option for primary/repeat acceptance only after the targeted checks pass.
+Use `-DiagnosticModule jq` or `-DiagnosticModule rRTSPServer` when a change
+requires targeted checks. Each diagnostic uses a fresh workspace and retains
+private results. Omit the option for primary and repeat firmware builds after
+the applicable targeted checks pass.
 Diagnostics never reuse or satisfy a firmware checkpoint. The original source,
 input lock and cache stay unchanged; source verification runs before patching.
 

@@ -1,7 +1,7 @@
 # FW-001 — Targeted artifact remediation
 
-Status: OPEN; firmware acceptance BLOCKED; no flashing or release.
-Baseline evidence: PR #3 head `57dd25db9a208440023ee6bf2422d41e54eacf03`, [execution update](../docs/fw-001-www-follow-up.md), [task](fw-001-baseline-build.md). The primary and independent repeat compiled and packaged; JFFS2/model/version/partition/archive checks and interruption recovery succeeded. The two builds disagree, official comparisons disagree, and both fail the static libjq path gate. The earlier 44-test result belongs to the reviewed candidate builder, not this remediation revision.
+Status: OPEN. Firmware acceptance is blocked by the pinned official comparison. See the [full verification report](../docs/fw-001-full-validation.md).
+Baseline evidence: PR #3 head `57dd25db9a208440023ee6bf2422d41e54eacf03`, [execution update](../docs/fw-001-www-follow-up.md), [task](fw-001-baseline-build.md). The primary and independent repeat compiled and packaged; JFFS2/model/version/partition/archive checks and interruption recovery succeeded. That historical pair differed between builds and against the official image, and both builds failed static libjq path validation. The earlier 44-test result belongs to the reviewed candidate builder, not this remediation revision.
 
 ## Scope and guardrails
 
@@ -28,27 +28,27 @@ The owner authorizes autonomous FW-001 investigation, in-scope source/build patc
 Confirmed static mechanism: `ci/fw008/build-offline.sh` sets umask 077; upstream `scripts/compile.sh` and `scripts/pack_fw.sh` use cp -R; module scripts create files/directories. A synthetic Linux experiment copied a 0755 file to a new path: umask 077 produced 0700, while umask 022 produced 0755. Newly created regular files were 0600 versus 0644. This demonstrates a mechanism, not the cause of every official mode mismatch.
 
 - [x] On retained primary/repeat and verified official images, report path/type/mode/uid/gid differences separately from content. Correlate mode changes with file origin (stock, static, build, package). Include security-sensitive modes; do not infer intended executable bits from names.
-- [ ] Scope umask 022 to firmware construction inside the private workspace while retaining private staging/output modes (0700 outer directories). Preserve intentionally restrictive upstream modes, symlinks, uid/gid, and isolation. Regression-test cp -R, created directories/files, and the unchanged parent umask. Check actual candidate images and private host staging permissions before claiming remediation complete.
+- [x] Scope umask 022 to firmware construction inside the private workspace while retaining private staging/output modes (0700 outer directories). Preserve intentionally restrictive upstream modes, symlinks, uid/gid, and isolation. Regression-test cp -R, created directories/files, and the unchanged parent umask. Check actual candidate images and private host staging permissions before claiming remediation complete.
 - [ ] Explain or fix every remaining unexplained mode/content difference without bulk permission normalization.
 
 ## P1 — libjq dependency search path
 
-Static source review: jq 1.8.1 is configured in `src/jq/init.jq`; `compile.jq` copies the binary and libjq/libonig plus SONAME symlinks to _install; `install.jq` installs under /home/yi-hack. The validator rejects inherited DT_RPATH and directories outside reviewed target paths. The actual failed ELF tag/path is not available in the public report. A libtool/configure default path is a hypothesis, not a confirmed root cause.
+Static source review: jq 1.8.1 is configured in `src/jq/init.jq`; `compile.jq` copies the binary and libjq/libonig plus SONAME symlinks to _install; `install.jq` installs under /home/yi-hack. The validator rejects inherited DT_RPATH and directories outside reviewed target paths. Retained ELF and generated linker evidence confirmed both the libtool path and the explicit bundled-oniguruma linker RPATH. See the [full verification](../docs/fw-001-full-validation.md).
 
-- [ ] Read the private ABI report and all affected ELFs from primary/repeat/reference. Use the approved cross-readelf -d/-l/-V/-h and inspect image-local symlinks, selected providers, SONAME, symbol versions, permissions and actual boot environment. Do not execute ARM binaries on host.
-- [ ] Distinguish invalid DT_RPATH/DT_RUNPATH from a missing provider, wrong SONAME, incorrect boot search model, or a parser defect. Compare with verified stock and official reference; test shadowing, transitive closure and unsafe path rejection.
-- [ ] Correct the confirmed build/link/configuration defect, or correct a demonstrably incorrect static loader model with regression evidence. Do not simply permit /usr/local/lib, arbitrary build paths or SD paths. Run targeted jq compilation only if needed. Both candidate ABI checks must pass without exceptions.
+- [x] Read the private ABI report and all affected ELFs from primary/repeat/reference. Use the approved cross-readelf -d/-l/-V/-h and inspect image-local symlinks, selected providers, SONAME, symbol versions, permissions and actual boot environment. Do not execute ARM binaries on host.
+- [x] Distinguish invalid DT_RPATH/DT_RUNPATH from a missing provider, wrong SONAME, incorrect boot search model, or a parser defect. Compare with verified stock and official reference; test shadowing, transitive closure and unsafe path rejection.
+- [x] Correct the confirmed build/link/configuration defect, or correct a demonstrably incorrect static loader model with regression evidence. Do not simply permit /usr/local/lib, arbitrary build paths or SD paths. Run targeted jq compilation only if needed. Both candidate ABI checks must pass without exceptions.
 
 ## P1 — rRTSPServer machine-code differences
 
-- [ ] Compare primary/repeat/official section hashes, ELF flags, dependency metadata, cross-objdump disassembly and compiler/link logs. Separate executable instruction differences from build ID, debug data, relocation/layout and embedded timestamps. Retain private diagnostics; publish sanitized cause and counts only.
-- [ ] Inspect fdk-aac/live555 inputs, generated headers, archive member ordering, compiler options and environment; evaluate time macros, randomness and path effects only when evidence points to them. The existing serial guard avoids an upstream unordered make prerequisite but does not establish determinism.
-- [ ] Rebuild only the affected component in fresh diagnostic workspaces when needed. Fix the demonstrated nondeterminism without changing runtime behavior, compiler flags or source provenance silently. Do not mask machine-code changes or claim official equality from repeat equality.
+- [x] Compare primary/repeat/official section hashes, ELF flags, dependency metadata, cross-objdump disassembly and compiler/link logs. Separate executable instruction differences from build ID, debug data, relocation/layout and embedded timestamps. Retain private diagnostics; publish sanitized cause and counts only.
+- [x] Inspect fdk-aac/live555 inputs, generated headers, archive member ordering, compiler options and environment; evaluate time macros, randomness and path effects only when evidence points to them. The existing serial guard avoids an upstream unordered make prerequisite but does not establish determinism.
+- [x] Rebuild only the affected component in fresh diagnostic workspaces when needed. Fix the demonstrated nondeterminism without changing runtime behavior, compiler flags or source provenance silently. Do not mask machine-code changes or claim official equality from repeat equality.
 
 ## P2 — Metadata and full acceptance
 
-- [ ] Classify all differences (JFFS2 mtimes, tar/7z metadata, valid GNU build ID, permissions, ELF/data bytes). Reproduce metadata differences on synthetic fixtures; fix deterministic packaging only where justified. The existing validator permits mtime-only differences and narrowly validated GNU build ID differences; any revised normalization needs specific independent evidence and regression tests.
-- [ ] Run focused Linux/WSL tests, full FW-001/FW-008 offline tests and host guards; independently review security/isolation and new entrypoint before private execution. Retain existing approved cache/inputs; do not reuse old compiled outputs.
+- [x] Classify all differences (JFFS2 mtimes, tar/7z metadata, valid GNU build ID, permissions, ELF/data bytes). Reproduce metadata differences on synthetic fixtures; fix deterministic packaging only where justified. The existing validator permits mtime-only differences and narrowly validated GNU build ID differences; any revised normalization needs specific independent evidence and regression tests.
+- [x] Run focused Linux/WSL tests, full FW-001/FW-008 offline tests and host guards; independently review security/isolation and new entrypoint before private execution. Retain existing approved cache/inputs; do not reuse old compiled outputs.
 - [ ] Run primary and independent repeat in fresh workspaces via the existing one-command runner. Verify checkpoint recovery as required by the task, with no cross-revision reuse. Validate both against the pinned official reference and each other; require all structure, partition, archive, ABI, permissions, and equivalence gates. Publish sanitized reports, timings, hashes and unresolved differences. Do not label FW-001 complete if any gate fails.
 
 ## Initial static execution evidence (2026-12-01)
@@ -96,3 +96,16 @@ updates without another owner confirmation. The installed RTSP executables match
 the two diagnostics, and their machine code differs from the official image.
 The full candidate and repeat build, image/packaging checks, checkpoint
 recovery and strict official comparison remain pending.
+
+## Full verification continuation (2026-12-02)
+
+The [verification report](../docs/fw-001-full-validation.md) and
+[sanitized evidence](../docs/fw-001-full-validation-evidence.json) record the
+reviewed jq, ONVIF and avimake fixes, two full reproducibility builds, recovery
+from an interrupted repeat, artifact hashes and host resource observations.
+Both candidates passed static ARM ABI and the independent repeat artifacts
+matched byte for byte. The pinned release still fails official equivalence.
+Its libjq contains an inherited RPATH rejected by the ABI gate, and removing
+that tag changes bytes required by the official comparison. The report also
+records the remaining mode, metadata and executable differences. FW-001 stays
+open pending the owner's reference or comparison-scope decision.

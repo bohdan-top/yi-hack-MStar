@@ -1,6 +1,6 @@
 # FW-001 — Baseline Firmware Build
 
-- **Status:** In progress — approved derived builder and all 19 inputs retained; actual private preflight and prior public probes passed. Review hardening implemented; scoped standing owner authorization covers independently reviewed runner iterations. Remaining report ACL elevation, new primary/repeat compilation and actual artifact validation pending.
+- **Firmware acceptance remains blocked by the pinned official comparison.** The [full verification](../docs/fw-001-full-validation.md) produced two byte-identical builds of the reviewed patched baseline.
 - **Milestone:** 0.1.0
 - **Priority:** P0
 - **Dependencies:** FW-008
@@ -97,21 +97,22 @@ Do not claim bit-for-bit reproducibility unless demonstrated.
 - [x] All required build inputs verified.
 - [x] Private input lock manifest complete and approved.
 - [x] Local preflight passed.
-- [x] Docker isolation verified using the public environment probe and shared FW-008 flags; actual firmware builder execution remains pending.
-- [ ] Full offline firmware build passed.
-- [ ] All required firmware artifacts generated.
-- [ ] Filesystem, partition size and archive validation passed.
-- [ ] Independent repeat build completed.
-- [ ] Reproducibility results documented.
-- [x] Single-command local build available; full successful build remains pending.
-- [x] Sanitized execution report committed; actual failed compilations and remaining acceptance work are explicit.
+- [x] Docker isolation verified in the public probe and both actual patched firmware builds.
+- [x] Full offline compilation and packaging completed for the reviewed patched baseline.
+- [x] All required firmware artifacts generated in private storage.
+- [x] JFFS2 structure and payloads, documented partition ceilings, model and versions, and update archive validation passed.
+- [x] Independent repeat build completed in a fresh workspace.
+- [x] Reproducibility results documented, including SHA-256 for all three byte-identical artifacts.
+- [x] Single-command runner verified through compilation, recovery and strict artifact validation.
+- [x] Sanitized execution reports document observed results and the remaining acceptance blocker.
 - [ ] Alternate-disk storage and configurable paths demonstrated without unintended system-disk growth.
-- [ ] CPU/RAM limits and bounded compilation parallelism configured and verified.
-- [ ] Interrupted execution resumes from verified checkpoints; changed or tampered inputs invalidate affected stages.
-- [ ] Verified dependency cache reused; independent repeat build does not reuse compiled outputs.
-- [ ] Cleanup confined to task-owned disposable files.
-- [ ] Autonomous routine execution demonstrated; approval and provenance blockers fail closed.
-- [ ] Sanitized timing and resource-usage report includes actual measurements and measurement limitations.
+- [x] CPU/RAM limits and bounded compilation parallelism configured and verified in both containers.
+- [x] Interrupted repeat execution recovered from the same-revision verified primary checkpoint. Regression fixtures exercise invalidation on changed or tampered checkpoint evidence.
+- [x] The cache-only preflight reused 15 digest-verified dependencies with zero downloads. The independent firmware repeat compiled from scratch.
+- [x] Cleanup confined to task-owned disposable files.
+- [x] Autonomous routine execution demonstrated. Approval and provenance blockers fail closed.
+- [x] Sanitized timing and resource-usage report includes actual measurements and measurement limitations.
+- [ ] Official-release equivalence and permission comparison passed for both builds.
 - [x] No proprietary inputs or sensitive data committed.
 - [x] No camera modifications or flashing performed.
 

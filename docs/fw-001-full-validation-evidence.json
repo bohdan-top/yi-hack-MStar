@@ -1,0 +1,1136 @@
+{
+  "status": "BLOCKED",
+  "report_date": "2026-12-02",
+  "model": "y203c",
+  "hardware_variant": "6FUS",
+  "build_kind": "patched-baseline",
+  "firmware_source_sha": "c8582405b2c3c0e3b80219b0e71e21785a482867",
+  "approved_input_lock_sha256": "ea5cd6e0f4f9635b92eb5a4700cd5d9b70656faa9ac04549a9311a20cd33f73e",
+  "builder_image": "sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7",
+  "official_reference_sha256": "ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796",
+  "limits": {
+    "cpus": 6,
+    "memory_gib": 8,
+    "parallel_compile_jobs": 1
+  },
+  "review": {
+    "original_patch_sha256": "ad570f9deaa91635d0f7914b9a2453ca967df508c33e9acc134f257a6569f0ba",
+    "jq_and_initial_full": {
+      "entrypoint_sha": "bcd5ca686341496d591a955fe5d13ed669e58924",
+      "patch_sha256": "838258aca120396df85de8948e9b8de9b32566caf06ec223a9f4a302896e0087",
+      "helper_git_blob_bytes_sha256": "18f43fd2f630933f34994947d968c2d8911e61a848363d551a4fc7ac7d8f0a5a",
+      "helper_build_checkout_sha256": "3fbcef0b3d101e16d077abe1672f2c97f5ae224919fd889e85bc7598633e9372",
+      "exact_files_independently_reviewed": 38,
+      "offline_tests": {
+        "fw008_passed": 21,
+        "fw001_passed": 37,
+        "skipped": 0
+      },
+      "windows_host_checks_passed": 70,
+      "bash_syntax_passed": true
+    },
+    "reproducibility": {
+      "entrypoint_sha": "f36e9a482b060d01851121f1b3a51636a278f33a",
+      "patch_sha256": "c6b0969d06b82974e90566cecae3007757c0c1040723e10491f134822e25745d",
+      "scope": [
+        "omit gzip timestamp and source filename for the installed ONVIF XML",
+        "pin the proven avimake compile clock after the submodule reset"
+      ],
+      "helper_git_blob_bytes_sha256": "a805e4062d9815e8399757e6c51c1bb850def1abf9b317ef60096e35b7c77941",
+      "helper_build_checkout_sha256": "7a6831bb34a227c9ba90e046f111a20acdbc69138e053ee7c72c0968dc9b3662",
+      "exact_files_independently_reviewed": 38,
+      "offline_tests": {
+        "fw008_passed": 22,
+        "fw001_passed": 37,
+        "skipped": 0
+      },
+      "windows_host_checks_passed": 70,
+      "bash_syntax_passed": true
+    }
+  },
+  "jq_diagnostic": {
+    "jq_elfs_passed": 3,
+    "soname_symlinks": 4,
+    "diagnostic_libjq_rpath": false,
+    "official_libjq_rpath": true,
+    "official_libjq_has_unsafe_usr_local_lib": true,
+    "official_vs_diagnostic_libjq": "different_bytes",
+    "matching_needed_and_soname": true,
+    "diagnostic_archive_sha256": "407f67345dea65569666fa46e6ce600423f0ab5cb6171ea34f28074c6c6c4cdc",
+    "diagnostic_wall_seconds": 128.21,
+    "stages": [
+      {
+        "name": "verify/cache inputs",
+        "status": "PASS",
+        "elapsed_seconds": 17.509
+      },
+      {
+        "name": "FW-008 private preflight",
+        "status": "PASS",
+        "elapsed_seconds": 1.318
+      },
+      {
+        "name": "targeted module diagnostic",
+        "status": "PASS",
+        "elapsed_seconds": 85.703
+      }
+    ],
+    "patched_configure_provenance": {
+      "path": "jq/configure",
+      "before_sha256": "59a8d9bfe7e3a5c46b54e3e28ef93aba1485abc3c6a80aa3fa4028aaf380ad7f",
+      "after_sha256": "ccdac48822c0e2efbf1080bd4e2a6acb9e050efcb3c9e2a3e544b1bf29abc469"
+    },
+    "diagnostic_libjq_sha256": "c23d493d9d3862f9d6969a349289c0c9b50757b9012bd4a5a11fbc813f2f50d5",
+    "official_libjq_sha256": "e2fd522ce92da9533a7ad4eaf5d6e9e893efa3992c5fd692cee8a08aaff7e1a5",
+    "peak_container_cpu_ram": {
+      "cpu_percent": 96.74,
+      "memory_bytes": 111778201
+    },
+    "peak_temp_storage": {
+      "workspace_apparent_bytes": 194811209,
+      "scope": "workspaces only; excludes input snapshots, Docker layers and host filesystem allocation"
+    }
+  },
+  "initial_full_pair": {
+    "same_revision_checkpoint_recovered": true,
+    "candidate_arm_abi": [
+      {
+        "passed": true,
+        "installed_elf_count": 148,
+        "hack_elf_count": 34,
+        "failures": []
+      },
+      {
+        "passed": true,
+        "installed_elf_count": 148,
+        "hack_elf_count": 34,
+        "failures": []
+      }
+    ],
+    "artifact_sha256": {
+      "primary": {
+        "home_y203c": "af39444d223d79e0f31b0863c68e2080abe6ab17c2b4a557ca51e7e79f754a0f",
+        "sys_y203c": "44423157fca0c3e36207afab11e65c0939e91d932a3e1851c4fd422df83dce96",
+        "y203c_0.5.8.tgz": "d56fbd84847249118bbaa57456836f339a7f51d55ac83c3641a0276ad13cce9b"
+      },
+      "repeat": {
+        "home_y203c": "a5f8340a725c3271c13ec3e5f5284f719815b55154ed3d050f786fc3ce8cb3d1",
+        "sys_y203c": "44423157fca0c3e36207afab11e65c0939e91d932a3e1851c4fd422df83dce96",
+        "y203c_0.5.8.tgz": "e9a2c5c9b048762b64bab2824fe287118e29dc1f4c6aee646ac82f47d1aaef67"
+      }
+    },
+    "artifact_hash_matches": {
+      "home_y203c": false,
+      "sys_y203c": true,
+      "y203c_0.5.8.tgz": false
+    },
+    "repeat_difference_count": 163,
+    "explained_mechanisms": {
+      "avimake_residual_is_compile_clock": true,
+      "avimake_clock_pinned_in_both_old_builds": false,
+      "actual_old_differing_bytes_excluding_gnu_build_id": 5,
+      "repeat_onvif_gzip_headers": 162
+    }
+  },
+  "retained_rtsp_diagnostics": {
+    "fdk_archive_records": 173,
+    "fdk_archive_member_order_equal": true,
+    "fdk_archive_member_data_changes": 0,
+    "fdk_archive_mtime_changes": 172,
+    "generated_headers_and_makefiles_checked": 15,
+    "generated_headers_and_makefiles_equal": true,
+    "compiler_or_linker_commands": [
+      19,
+      19
+    ],
+    "compiler_or_linker_commands_equal": true,
+    "installed_rtsp_sha256": [
+      "9d0b8812e7f12fc51e86d19ddae2ad407dd03110f656a5436e16d71dbf21d900",
+      "9d0b8812e7f12fc51e86d19ddae2ad407dd03110f656a5436e16d71dbf21d900"
+    ]
+  },
+  "final_full_pair": {
+    "runs": [
+      {
+        "status": "BLOCKED",
+        "failure_type": "CalledProcessError",
+        "primary_resumed": false,
+        "checkpoint_invalidated": false,
+        "stages": [
+          {
+            "name": "verify/cache inputs",
+            "status": "PASS",
+            "elapsed_seconds": 98.814
+          },
+          {
+            "name": "FW-008 private preflight",
+            "status": "PASS",
+            "elapsed_seconds": 77.168
+          },
+          {
+            "name": "primary offline build",
+            "status": "BLOCKED",
+            "elapsed_seconds": 147.246
+          }
+        ],
+        "elapsed_seconds": 350.085,
+        "disk_free_before_bytes": [
+          1020717326336,
+          3335687905280,
+          3335687905280
+        ],
+        "disk_free_after_bytes": [
+          1020727676928,
+          3377649291264,
+          3377649291264
+        ],
+        "disk_scope": "distro ext4, output volume, input volume; may overlap",
+        "resource_scope": "Child counters exclude Docker; container maxima sampled about every 2 seconds plus CLI/du latency",
+        "peak_container_cpu_ram": {
+          "cpu_percent": 90.81,
+          "memory_bytes": 154664960
+        },
+        "peak_temp_storage": {
+          "workspace_apparent_bytes": 229371862,
+          "scope": "workspaces only; excludes input snapshots, Docker layers and host filesystem allocation"
+        },
+        "client_children_cpu_seconds": 6.618475,
+        "client_children_max_rss_kib": 30080,
+        "verified_local_inputs": 19,
+        "verified_cache_hits": 0,
+        "downloaded_bytes": 0,
+        "container_observations": [
+          {
+            "image": "sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7",
+            "peak_cpu_percent": 90.81,
+            "peak_memory_bytes": 154664960,
+            "peak_workspace_apparent_bytes": 229371862,
+            "runtime": {
+              "cpu_max": "600000 100000",
+              "affinity_cpu_count": 6,
+              "memory_max": 8589934592,
+              "memory_swap_max": 0,
+              "interfaces": [
+                "lo"
+              ],
+              "external_connection_blocked": true,
+              "no_new_privileges": "1",
+              "seccomp": "2",
+              "cap_eff": "000000000000000b",
+              "nproc": "1",
+              "native_nproc": "6",
+              "makeflags": "-j1",
+              "download_guard_rejected": true,
+              "real_unexpected_download_marker_absent": true,
+              "mtd_devices_absent": true
+            },
+            "network": "none",
+            "readonly_root": true,
+            "readonly_inputs": true,
+            "samples": 20
+          }
+        ]
+      },
+      {
+        "status": "BLOCKED",
+        "failure_type": "CalledProcessError",
+        "primary_resumed": false,
+        "checkpoint_invalidated": false,
+        "stages": [
+          {
+            "name": "verify/cache inputs",
+            "status": "PASS",
+            "elapsed_seconds": 20.007
+          },
+          {
+            "name": "FW-008 private preflight",
+            "status": "PASS",
+            "elapsed_seconds": 1.659
+          },
+          {
+            "name": "primary offline build",
+            "status": "PASS",
+            "elapsed_seconds": 467.527
+          },
+          {
+            "name": "primary JFFS2 structural validation",
+            "status": "PASS",
+            "elapsed_seconds": 0.483
+          },
+          {
+            "name": "independent offline repeat build",
+            "status": "BLOCKED",
+            "elapsed_seconds": 64.837
+          }
+        ],
+        "elapsed_seconds": 558.224,
+        "disk_free_before_bytes": [
+          1020741484544,
+          3377649291264,
+          3377649291264
+        ],
+        "disk_free_after_bytes": [
+          1020741500928,
+          3377589137408,
+          3377589137408
+        ],
+        "disk_scope": "distro ext4, output volume, input volume; may overlap",
+        "resource_scope": "Child counters exclude Docker; container maxima sampled about every 2 seconds plus CLI/du latency",
+        "peak_container_cpu_ram": {
+          "cpu_percent": 108.93,
+          "memory_bytes": 331035443
+        },
+        "peak_temp_storage": {
+          "workspace_apparent_bytes": 738011592,
+          "scope": "workspaces only; excludes input snapshots, Docker layers and host filesystem allocation"
+        },
+        "client_children_cpu_seconds": 17.08514,
+        "client_children_max_rss_kib": 72580,
+        "verified_local_inputs": 19,
+        "verified_cache_hits": 0,
+        "downloaded_bytes": 0,
+        "container_observations": [
+          {
+            "image": "sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7",
+            "peak_cpu_percent": 108.93,
+            "peak_memory_bytes": 331035443,
+            "peak_workspace_apparent_bytes": 738011592,
+            "runtime": {
+              "cpu_max": "600000 100000",
+              "affinity_cpu_count": 6,
+              "memory_max": 8589934592,
+              "memory_swap_max": 0,
+              "interfaces": [
+                "lo"
+              ],
+              "external_connection_blocked": true,
+              "no_new_privileges": "1",
+              "seccomp": "2",
+              "cap_eff": "000000000000000b",
+              "nproc": "1",
+              "native_nproc": "6",
+              "makeflags": "-j1",
+              "download_guard_rejected": true,
+              "real_unexpected_download_marker_absent": true,
+              "mtd_devices_absent": true
+            },
+            "network": "none",
+            "readonly_root": true,
+            "readonly_inputs": true,
+            "samples": 106
+          },
+          {
+            "image": "sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7",
+            "peak_cpu_percent": 90.81,
+            "peak_memory_bytes": 70642565,
+            "peak_workspace_apparent_bytes": 212699957,
+            "runtime": {
+              "cpu_max": "600000 100000",
+              "affinity_cpu_count": 6,
+              "memory_max": 8589934592,
+              "memory_swap_max": 0,
+              "interfaces": [
+                "lo"
+              ],
+              "external_connection_blocked": true,
+              "no_new_privileges": "1",
+              "seccomp": "2",
+              "cap_eff": "000000000000000b",
+              "nproc": "1",
+              "native_nproc": "6",
+              "makeflags": "-j1",
+              "download_guard_rejected": true,
+              "real_unexpected_download_marker_absent": true,
+              "mtd_devices_absent": true
+            },
+            "network": "none",
+            "readonly_root": true,
+            "readonly_inputs": true,
+            "samples": 7
+          }
+        ]
+      },
+      {
+        "status": "BLOCKED",
+        "failure_type": "Blocked",
+        "primary_resumed": true,
+        "checkpoint_invalidated": false,
+        "stages": [
+          {
+            "name": "verify/cache inputs",
+            "status": "PASS",
+            "elapsed_seconds": 21.312
+          },
+          {
+            "name": "FW-008 private preflight",
+            "status": "PASS",
+            "elapsed_seconds": 1.691
+          },
+          {
+            "name": "primary JFFS2 structural validation",
+            "status": "PASS",
+            "elapsed_seconds": 0.427
+          },
+          {
+            "name": "independent offline repeat build",
+            "status": "PASS",
+            "elapsed_seconds": 520.721
+          },
+          {
+            "name": "repeat JFFS2 structural validation",
+            "status": "PASS",
+            "elapsed_seconds": 0.493
+          },
+          {
+            "name": "firmware artifact validation",
+            "status": "BLOCKED",
+            "elapsed_seconds": 3.864
+          }
+        ],
+        "elapsed_seconds": 551.588,
+        "disk_free_before_bytes": [
+          1020741488640,
+          3377589129216,
+          3377589129216
+        ],
+        "disk_free_after_bytes": [
+          1020741517312,
+          3377462046720,
+          3377462046720
+        ],
+        "disk_scope": "distro ext4, output volume, input volume; may overlap",
+        "resource_scope": "Child counters exclude Docker; container maxima sampled about every 2 seconds plus CLI/du latency",
+        "peak_container_cpu_ram": {
+          "cpu_percent": 108.93,
+          "memory_bytes": 331035443
+        },
+        "peak_temp_storage": {
+          "workspace_apparent_bytes": 738011592,
+          "scope": "workspaces only; excludes input snapshots, Docker layers and host filesystem allocation"
+        },
+        "client_children_cpu_seconds": 19.036065999999998,
+        "client_children_max_rss_kib": 72444,
+        "verified_local_inputs": 19,
+        "verified_cache_hits": 0,
+        "downloaded_bytes": 0,
+        "artifact_sha256": {
+          "primary": {
+            "home_y203c": "ea7f800575c0f89440c15a58b50d0677b3f0fe046a6a8deb4b2cf797ba2a1e9e",
+            "sys_y203c": "44423157fca0c3e36207afab11e65c0939e91d932a3e1851c4fd422df83dce96",
+            "y203c_0.5.8.tgz": "fb2105c19f682737b83a7fd34b5332649eaf27e4a0c7c4fdbe676a208c21d605"
+          },
+          "repeat": {
+            "home_y203c": "ea7f800575c0f89440c15a58b50d0677b3f0fe046a6a8deb4b2cf797ba2a1e9e",
+            "sys_y203c": "44423157fca0c3e36207afab11e65c0939e91d932a3e1851c4fd422df83dce96",
+            "y203c_0.5.8.tgz": "fb2105c19f682737b83a7fd34b5332649eaf27e4a0c7c4fdbe676a208c21d605"
+          }
+        },
+        "artifact_hash_matches": {
+          "home_y203c": true,
+          "sys_y203c": true,
+          "y203c_0.5.8.tgz": true
+        },
+        "artifact_content_matches": {
+          "home_y203c": true,
+          "sys_y203c": true
+        },
+        "container_observations": [
+          {
+            "image": "sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7",
+            "peak_cpu_percent": 108.93,
+            "peak_memory_bytes": 331035443,
+            "peak_workspace_apparent_bytes": 738011592,
+            "runtime": {
+              "cpu_max": "600000 100000",
+              "affinity_cpu_count": 6,
+              "memory_max": 8589934592,
+              "memory_swap_max": 0,
+              "interfaces": [
+                "lo"
+              ],
+              "external_connection_blocked": true,
+              "no_new_privileges": "1",
+              "seccomp": "2",
+              "cap_eff": "000000000000000b",
+              "nproc": "1",
+              "native_nproc": "6",
+              "makeflags": "-j1",
+              "download_guard_rejected": true,
+              "real_unexpected_download_marker_absent": true,
+              "mtd_devices_absent": true
+            },
+            "network": "none",
+            "readonly_root": true,
+            "readonly_inputs": true,
+            "samples": 106
+          },
+          {
+            "image": "sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7",
+            "peak_cpu_percent": 106.79,
+            "peak_memory_bytes": 299997593,
+            "peak_workspace_apparent_bytes": 738011592,
+            "runtime": {
+              "cpu_max": "600000 100000",
+              "affinity_cpu_count": 6,
+              "memory_max": 8589934592,
+              "memory_swap_max": 0,
+              "interfaces": [
+                "lo"
+              ],
+              "external_connection_blocked": true,
+              "no_new_privileges": "1",
+              "seccomp": "2",
+              "cap_eff": "000000000000000b",
+              "nproc": "1",
+              "native_nproc": "6",
+              "makeflags": "-j1",
+              "download_guard_rejected": true,
+              "real_unexpected_download_marker_absent": true,
+              "mtd_devices_absent": true
+            },
+            "network": "none",
+            "readonly_root": true,
+            "readonly_inputs": true,
+            "samples": 111
+          }
+        ]
+      }
+    ],
+    "status": "BLOCKED",
+    "jffs2": {
+      "primary": {
+        "home_y203c": {
+          "identities": {
+            "homever": "4.5.0.0C_201910080934",
+            "app/.appver": "4.5.0.0C_201910080934",
+            "yi-hack/version": "0.5.8",
+            "yi-hack/model_suffix": "y203c"
+          },
+          "filesystem_entries": 584,
+          "layout": {
+            "bytes": 10509388,
+            "candidate_limit_bytes": 12779520,
+            "inodes": 4839,
+            "dirents": 584,
+            "cleanmarkers": 161,
+            "padding": 0
+          }
+        },
+        "sys_y203c": {
+          "identities": {},
+          "filesystem_entries": 289,
+          "layout": {
+            "bytes": 1747600,
+            "candidate_limit_bytes": 1966080,
+            "inodes": 905,
+            "dirents": 289,
+            "cleanmarkers": 27,
+            "padding": 0
+          }
+        }
+      },
+      "repeat": {
+        "home_y203c": {
+          "identities": {
+            "homever": "4.5.0.0C_201910080934",
+            "app/.appver": "4.5.0.0C_201910080934",
+            "yi-hack/version": "0.5.8",
+            "yi-hack/model_suffix": "y203c"
+          },
+          "filesystem_entries": 584,
+          "layout": {
+            "bytes": 10509388,
+            "candidate_limit_bytes": 12779520,
+            "inodes": 4839,
+            "dirents": 584,
+            "cleanmarkers": 161,
+            "padding": 0
+          }
+        },
+        "sys_y203c": {
+          "identities": {},
+          "filesystem_entries": 289,
+          "layout": {
+            "bytes": 1747600,
+            "candidate_limit_bytes": 1966080,
+            "inodes": 905,
+            "dirents": 289,
+            "cleanmarkers": 27,
+            "padding": 0
+          }
+        }
+      },
+      "reference": {
+        "home_y203c": {
+          "identities": {
+            "homever": "4.5.0.0C_201910080934",
+            "app/.appver": "4.5.0.0C_201910080934",
+            "yi-hack/version": "0.5.8",
+            "yi-hack/model_suffix": "y203c"
+          },
+          "filesystem_entries": 584,
+          "layout": {
+            "bytes": 10514496,
+            "candidate_limit_bytes": 12779520,
+            "inodes": 4839,
+            "dirents": 584,
+            "cleanmarkers": 161,
+            "padding": 0
+          }
+        },
+        "sys_y203c": {
+          "identities": {},
+          "filesystem_entries": 289,
+          "layout": {
+            "bytes": 1747600,
+            "candidate_limit_bytes": 1966080,
+            "inodes": 905,
+            "dirents": 289,
+            "cleanmarkers": 27,
+            "padding": 0
+          }
+        }
+      }
+    },
+    "primary_abi": {
+      "passed": true,
+      "installed_elf_count": 148,
+      "hack_elf_count": 34,
+      "failures": []
+    },
+    "repeat_abi": {
+      "passed": true,
+      "installed_elf_count": 148,
+      "hack_elf_count": 34,
+      "failures": []
+    },
+    "repeat_diff": {
+      "changes": {},
+      "fields": {},
+      "data_classification": {},
+      "unexplained_count": 0,
+      "mode_changes": {},
+      "unexplained_non_gzip_data": []
+    },
+    "official_diff": {
+      "changes": {
+        "mtime_only": 552,
+        "content_or_metadata": 321
+      },
+      "fields": {
+        "mtime": 873,
+        "mode": 289,
+        "data": 204
+      },
+      "data_classification": {
+        "different_bytes": 9,
+        "gnu_build_id_only": 3,
+        "gzip_metadata_only": 192
+      },
+      "unexplained_count": 318,
+      "mode_changes": {
+        "0700->0755": 74,
+        "0600->0644": 215
+      },
+      "unexplained_non_gzip_data": [
+        "yi-hack/bin/avimake",
+        "yi-hack/bin/onvif_notify_server",
+        "yi-hack/bin/rRTSPServer",
+        "yi-hack/etc/defaults.7z",
+        "yi-hack/lib/libjq.so.1.0.4",
+        "yi-hack/sbin/mdnsd",
+        "yi-hack/usr/libexec/sftp-server",
+        "yi-hack/www/onvif/onvif_simple_server",
+        "bin/busybox"
+      ]
+    },
+    "repeat_official_diff": {
+      "changes": {
+        "mtime_only": 552,
+        "content_or_metadata": 321
+      },
+      "fields": {
+        "mtime": 873,
+        "mode": 289,
+        "data": 204
+      },
+      "data_classification": {
+        "different_bytes": 9,
+        "gnu_build_id_only": 3,
+        "gzip_metadata_only": 192
+      },
+      "unexplained_count": 318,
+      "mode_changes": {
+        "0700->0755": 74,
+        "0600->0644": 215
+      },
+      "unexplained_non_gzip_data": [
+        "yi-hack/bin/avimake",
+        "yi-hack/bin/onvif_notify_server",
+        "yi-hack/bin/rRTSPServer",
+        "yi-hack/etc/defaults.7z",
+        "yi-hack/lib/libjq.so.1.0.4",
+        "yi-hack/sbin/mdnsd",
+        "yi-hack/usr/libexec/sftp-server",
+        "yi-hack/www/onvif/onvif_simple_server",
+        "bin/busybox"
+      ]
+    },
+    "repeat_differences_explained": true,
+    "official_differences_explained": false,
+    "repeat_official_differences_explained": false,
+    "missing_reference_hack_elf": 0,
+    "confirmed_private_ext4_roots": 2,
+    "rtsp": {
+      "primary": {
+        "bytes": 941000,
+        "sha256": "9d0b8812e7f12fc51e86d19ddae2ad407dd03110f656a5436e16d71dbf21d900"
+      },
+      "repeat": {
+        "bytes": 941000,
+        "sha256": "9d0b8812e7f12fc51e86d19ddae2ad407dd03110f656a5436e16d71dbf21d900"
+      },
+      "official": {
+        "bytes": 941136,
+        "sha256": "510b74f02114460b9fd863b30aa3ce63d5206834de10c1e3562a1fc4284b4f7c"
+      },
+      "same_flags_and_needed": true,
+      "has_rpath": [
+        false,
+        false,
+        false
+      ],
+      "has_runpath": [
+        false,
+        false,
+        false
+      ],
+      ".text": {
+        "primary": {
+          "bytes": 708676,
+          "sha256": "2229f7a1b67e2bdb705d4672d74b8f2e2e1c4d05d7f55ea850c8ac6f53b8d472"
+        },
+        "repeat": {
+          "bytes": 708676,
+          "sha256": "2229f7a1b67e2bdb705d4672d74b8f2e2e1c4d05d7f55ea850c8ac6f53b8d472"
+        },
+        "official": {
+          "bytes": 708676,
+          "sha256": "9e634e54bc4e9b1552043e89a40adf5297b42a897110708c2417613bedb6bea9"
+        },
+        "primary_repeat_equal": true,
+        "primary_official_equal": false,
+        "differing_aligned_bytes_in_overlap": 2217
+      },
+      ".rodata": {
+        "primary": {
+          "bytes": 211620,
+          "sha256": "ec795655b25d2d04e2c7b572021a6a261e73fb09c0a0b81b64cebed044b5d20b"
+        },
+        "repeat": {
+          "bytes": 211620,
+          "sha256": "ec795655b25d2d04e2c7b572021a6a261e73fb09c0a0b81b64cebed044b5d20b"
+        },
+        "official": {
+          "bytes": 211756,
+          "sha256": "b89c03093583a595987191b16249dcd6229f4baab2cdc778dc54d6cab1c2581e"
+        },
+        "primary_repeat_equal": true,
+        "primary_official_equal": false,
+        "differing_aligned_bytes_in_overlap": 139913
+      }
+    },
+    "libjq": {
+      "primary": {
+        "bytes": 225832,
+        "sha256": "c23d493d9d3862f9d6969a349289c0c9b50757b9012bd4a5a11fbc813f2f50d5"
+      },
+      "repeat": {
+        "bytes": 225832,
+        "sha256": "c23d493d9d3862f9d6969a349289c0c9b50757b9012bd4a5a11fbc813f2f50d5"
+      },
+      "official": {
+        "bytes": 225928,
+        "sha256": "e2fd522ce92da9533a7ad4eaf5d6e9e893efa3992c5fd692cee8a08aaff7e1a5"
+      },
+      "same_flags_and_needed": true,
+      "has_rpath": [
+        false,
+        false,
+        true
+      ],
+      "has_runpath": [
+        false,
+        false,
+        false
+      ],
+      ".text": {
+        "primary": {
+          "bytes": 155180,
+          "sha256": "43fe6b651a7ab193e14deec395aaf8868738e289d5b5f2b5b0cd647364d70074"
+        },
+        "repeat": {
+          "bytes": 155180,
+          "sha256": "43fe6b651a7ab193e14deec395aaf8868738e289d5b5f2b5b0cd647364d70074"
+        },
+        "official": {
+          "bytes": 155180,
+          "sha256": "1a02fbdcaa78f24fb69a88dd7aeecdfdd0bebf7cba5aaf5907615f8b46223c42"
+        },
+        "primary_repeat_equal": true,
+        "primary_official_equal": false,
+        "differing_aligned_bytes_in_overlap": 4149
+      },
+      ".rodata": {
+        "primary": {
+          "bytes": 42151,
+          "sha256": "6e27f6d3499c338b820b27f4c1a3ac6d93410d303f23db1b07cb7fcd46f7491b"
+        },
+        "repeat": {
+          "bytes": 42151,
+          "sha256": "6e27f6d3499c338b820b27f4c1a3ac6d93410d303f23db1b07cb7fcd46f7491b"
+        },
+        "official": {
+          "bytes": 42151,
+          "sha256": "6e27f6d3499c338b820b27f4c1a3ac6d93410d303f23db1b07cb7fcd46f7491b"
+        },
+        "primary_repeat_equal": true,
+        "primary_official_equal": true,
+        "differing_aligned_bytes_in_overlap": 0
+      }
+    },
+    "rtsp_disassembly_retained_privately": true,
+    "defaults_7z": {
+      "repeat": {
+        "members": 16,
+        "field_differences": {
+          "Size": 0,
+          "CRC": 0,
+          "Attributes": 0,
+          "Method": 0,
+          "Modified": 0,
+          "Created": 0,
+          "Accessed": 0
+        }
+      },
+      "official": {
+        "members": 16,
+        "field_differences": {
+          "Size": 0,
+          "CRC": 0,
+          "Attributes": 13,
+          "Method": 0,
+          "Modified": 16,
+          "Created": 0,
+          "Accessed": 0
+        }
+      }
+    },
+    "checkpoint_hashes_verified": true,
+    "distinct_build_observations": true,
+    "remediation_provenance_counts": {
+      "primary": {
+        "apply": 0,
+        "jq-configure": 1,
+        "libtool": 2,
+        "avi-time": 1,
+        "fdk": 15
+      },
+      "repeat": {
+        "apply": 0,
+        "jq-configure": 1,
+        "libtool": 2,
+        "avi-time": 1,
+        "fdk": 15
+      }
+    },
+    "avimake": {
+      "primary_repeat_equal": true,
+      "canonical_clock_present": true
+    },
+    "onvif_xml_gzip_count": 162,
+    "onvif_xml_gzip_fixed_headers": 162,
+    "official_gzip": {
+      "other web assets: deflate and trailer identical": 30,
+      "ONVIF XML: deflate and trailer identical": 162
+    },
+    "official_other_elfs": [
+      {
+        "name": "yi-hack/bin/avimake",
+        "text_matches": true,
+        "rodata_matches": false,
+        "differing_text_bytes_in_overlap": 0,
+        "text_bytes": [
+          6528,
+          6528
+        ],
+        "rodata_bytes": [
+          708,
+          708
+        ],
+        "compile_date_strings_differ": false,
+        "clock_strings_differ": true
+      },
+      {
+        "name": "yi-hack/bin/onvif_notify_server",
+        "text_matches": false,
+        "rodata_matches": false,
+        "differing_text_bytes_in_overlap": 181,
+        "text_bytes": [
+          40076,
+          40076
+        ],
+        "rodata_bytes": [
+          12397,
+          12442
+        ],
+        "compile_date_strings_differ": false,
+        "clock_strings_differ": false
+      },
+      {
+        "name": "yi-hack/bin/rRTSPServer",
+        "text_matches": false,
+        "rodata_matches": false,
+        "differing_text_bytes_in_overlap": 2217,
+        "text_bytes": [
+          708676,
+          708676
+        ],
+        "rodata_bytes": [
+          211620,
+          211756
+        ],
+        "compile_date_strings_differ": false,
+        "clock_strings_differ": true
+      },
+      {
+        "name": "yi-hack/lib/libjq.so.1.0.4",
+        "text_matches": false,
+        "rodata_matches": true,
+        "differing_text_bytes_in_overlap": 4149,
+        "text_bytes": [
+          155180,
+          155180
+        ],
+        "rodata_bytes": [
+          42151,
+          42151
+        ],
+        "compile_date_strings_differ": false,
+        "clock_strings_differ": false
+      },
+      {
+        "name": "yi-hack/sbin/mdnsd",
+        "text_matches": false,
+        "rodata_matches": false,
+        "differing_text_bytes_in_overlap": 148,
+        "text_bytes": [
+          18632,
+          18632
+        ],
+        "rodata_bytes": [
+          4853,
+          4868
+        ],
+        "compile_date_strings_differ": false,
+        "clock_strings_differ": false
+      },
+      {
+        "name": "yi-hack/usr/libexec/sftp-server",
+        "text_matches": false,
+        "rodata_matches": false,
+        "differing_text_bytes_in_overlap": 68,
+        "text_bytes": [
+          62264,
+          62264
+        ],
+        "rodata_bytes": [
+          12505,
+          12521
+        ],
+        "compile_date_strings_differ": false,
+        "clock_strings_differ": false
+      },
+      {
+        "name": "yi-hack/www/onvif/onvif_simple_server",
+        "text_matches": false,
+        "rodata_matches": false,
+        "differing_text_bytes_in_overlap": 79,
+        "text_bytes": [
+          160984,
+          160984
+        ],
+        "rodata_bytes": [
+          42225,
+          42270
+        ],
+        "compile_date_strings_differ": false,
+        "clock_strings_differ": false
+      },
+      {
+        "name": "bin/busybox",
+        "text_matches": false,
+        "rodata_matches": false,
+        "differing_text_bytes_in_overlap": 2940,
+        "text_bytes": [
+          286424,
+          286424
+        ],
+        "rodata_bytes": [
+          71028,
+          71029
+        ],
+        "compile_date_strings_differ": false,
+        "clock_strings_differ": false
+      }
+    ],
+    "tar_metadata": {
+      "primary": [
+        {
+          "member": "sys_y203c",
+          "mode": "0o644",
+          "uid": 0,
+          "gid": 0,
+          "mtime": 1790534186
+        },
+        {
+          "member": "home_y203c",
+          "mode": "0o644",
+          "uid": 0,
+          "gid": 0,
+          "mtime": 1790534186
+        }
+      ],
+      "repeat": [
+        {
+          "member": "sys_y203c",
+          "mode": "0o644",
+          "uid": 0,
+          "gid": 0,
+          "mtime": 1790534186
+        },
+        {
+          "member": "home_y203c",
+          "mode": "0o644",
+          "uid": 0,
+          "gid": 0,
+          "mtime": 1790534186
+        }
+      ],
+      "official": [
+        {
+          "member": "sys_y203c",
+          "mode": "0o644",
+          "uid": 0,
+          "gid": 0,
+          "mtime": 1790534786
+        },
+        {
+          "member": "home_y203c",
+          "mode": "0o644",
+          "uid": 0,
+          "gid": 0,
+          "mtime": 1790534786
+        }
+      ]
+    }
+  },
+  "final_mode_provenance": {
+    "approved_source_archive_matched": 289,
+    "original_mode_groups": {
+      "static: source mode retained": 45,
+      "ONVIF notify assets: source mode retained": 1,
+      "proxychains template: source mode retained": 1,
+      "snapshot assets: source mode retained": 28,
+      "ONVIF WSD assets: source mode retained": 3,
+      "avimake script: source mode retained": 1,
+      "packaged version: source mode retained": 1,
+      "www cgi-bin: source mode retained": 30,
+      "www image: source mode retained": 9,
+      "www JavaScript: source mode retained": 1,
+      "ONVIF assets: source mode retained": 169
+    },
+    "candidate_to_official_by_type": {
+      "sys_y203c": {
+        "file 0700->0755": 3
+      },
+      "www": {
+        "file 0700->0755": 30,
+        "file 0600->0644": 172,
+        "dir 0700->0755": 7
+      },
+      "yi-hack outside www": {
+        "dir 0700->0755": 7,
+        "file 0600->0644": 43,
+        "file 0700->0755": 27
+      }
+    },
+    "security_sensitive_bit_differences": 0,
+    "owner_only_active_ext4_staging_dirs_observed": 2
+  },
+  "recovered_environment_failure": {
+    "phase": "Pure-FTPd configure",
+    "failure": "Automake timestamp sanity check",
+    "observed_container_exit_code": 1,
+    "fixture_consecutively_increasing_ext4_timestamps": 6,
+    "retry_completed": true
+  },
+  "windows_final_pair": {
+    "checked_private_paths": 16,
+    "runs": [
+      {
+        "elapsed_seconds": 510.164,
+        "data_drive_free_delta_bytes": -60162048,
+        "system_drive_free_delta_bytes": -10919936,
+        "storage_scope": "whole Windows volumes; unrelated activity may affect values",
+        "swap_on_data_root": true,
+        "limits_recorded": true,
+        "result_code": 1
+      },
+      {
+        "elapsed_seconds": 504.428,
+        "data_drive_free_delta_bytes": -128270336,
+        "system_drive_free_delta_bytes": -19771392,
+        "storage_scope": "whole Windows volumes; unrelated activity may affect values",
+        "swap_on_data_root": true,
+        "limits_recorded": true,
+        "result_code": 1
+      }
+    ]
+  },
+  "cache_preflight": {
+    "public_archives_seeded_from_locked_local_inputs": 15,
+    "verified_local_inputs": 4,
+    "verified_cache_hits": 15,
+    "downloaded_bytes": 0,
+    "elapsed_seconds": 33.829
+  },
+  "verified_cleanup": {
+    "ext4_disposable_workspace_remaining": 0,
+    "windows_cache_input_fixtures_remaining": 0
+  },
+  "strict_gate_conflict": {
+    "official_libjq_legacy_dt_rpath_rejected_by_abi": true,
+    "corrected_libjq_passes_abi": true,
+    "corrected_libjq_data_differs_beyond_valid_gnu_build_id": true,
+    "missing_reference_elf_count": 0,
+    "independent_synthetic_check": {
+      "official_bytes": {
+        "abi": false,
+        "official": true,
+        "repeat": true
+      },
+      "corrected_bytes": {
+        "abi": true,
+        "official": false,
+        "repeat": true
+      }
+    },
+    "owner_decision_required": "Authorize an independently verified ABI-compliant reference or revised comparison scope."
+  },
+  "release_approved": false,
+  "hardware_runtime_tested": false,
+  "merged": false,
+  "flashed": false,
+  "released": false
+}
