@@ -1,0 +1,4 @@
+/ci/**/*.sh text eol=lf
+/ci/**/*.patch text eol=lf
+/ci/fw001/artifact_validation.py text eol=lf
+/ci/fw001/official-differences.json text eol=lf

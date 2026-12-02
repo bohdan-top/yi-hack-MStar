@@ -1,0 +1,63 @@
+{
+  "status": "blocked",
+  "entrypoint_sha": "5b07575a5ed782cb0a6b3065cb9639496733a69f",
+  "identical_executable_review_sha": "42e441212e8d18bb47d85a9cb8a7f161665be393",
+  "firmware_source_sha": "c8582405b2c3c0e3b80219b0e71e21785a482867",
+  "lock_sha256": "ea5cd6e0f4f9635b92eb5a4700cd5d9b70656faa9ac04549a9311a20cd33f73e",
+  "patch_sha256": "ad570f9deaa91635d0f7914b9a2453ca967df508c33e9acc134f257a6569f0ba",
+  "official_reference_sha256": "ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796",
+  "builder_image": "sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7",
+  "limits": {"cpus": 6, "memory_gib": 8, "compile_jobs": 1},
+  "host": {
+    "protected_report_acls_repaired": 2,
+    "report_owners_preserved": true,
+    "private_original_descriptors_backed_up": true,
+    "privacy_audit_entries": 775,
+    "runtime_disk_leaves_verified": 2,
+    "privacy_audit_failures": 0,
+    "approved_input_digests_verified": 19,
+    "official_reference_digest_verified": true,
+    "cold_start_blocked_before_private_staging": true,
+    "existing_docker_readiness_verified_before_retry": true
+  },
+  "tests": {"windows_passed": 70, "fw008_passed": 20, "fw001_passed": 34, "offline_skipped": 0},
+  "diagnostics": [
+    {
+      "module": "jq",
+      "verified_archive_sha256": "6ee501fd7530bc38b36a7fec8aa7feec6ef04e67006b479c67514da3065ed662",
+      "build_elapsed_seconds": 81.664
+    },
+    {
+      "module": "rRTSPServer",
+      "verified_archive_sha256": "d9ba575b80faba298c5c6dbe6afc9cd7648d3e97f3e4212c923bb4498da28e50",
+      "build_elapsed_seconds": 135.877
+    },
+    {
+      "module": "rRTSPServer",
+      "verified_archive_sha256": "f350fd7b767f578a95062a8ed6d493041a93b7e9a75ee9c521b37f43402139f7",
+      "build_elapsed_seconds": 122.525
+    }
+  ],
+  "jq_static_validation": {
+    "elfs_checked": 3,
+    "passed": false,
+    "rejected_rpath": "/usr/local/lib",
+    "generated_libtool_hardcode_variables_empty": true,
+    "explicit_makefile_rpath_flags": 1,
+    "synthetic_link_preserves_needed_and_soname_without_rpath": true,
+    "elf_dependency_roots_with_compatibility_errors": 2
+  },
+  "rtsp_static_validation": {
+    "repeated_elf_sha256": "9d0b8812e7f12fc51e86d19ddae2ad407dd03110f656a5436e16d71dbf21d900",
+    "repeated_text_sha256": "2229f7a1b67e2bdb705d4672d74b8f2e2e1c4d05d7f55ea850c8ac6f53b8d472",
+    "repeated_rodata_sha256": "ec795655b25d2d04e2c7b572021a6a261e73fb09c0a0b81b64cebed044b5d20b",
+    "repeated_elf_and_sections_equal": true,
+    "official_elf_equal": false,
+    "official_text_equal": false
+  },
+  "patched_full_build_started": false,
+  "patched_full_acceptance_passed": false,
+  "merged": false,
+  "flashed": false,
+  "released": false
+}

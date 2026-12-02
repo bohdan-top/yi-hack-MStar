@@ -1,0 +1,76 @@
+--- a/src/jq/init.jq
++++ b/src/jq/init.jq
+@@ -17,3 +17,5 @@
+ export CFLAGS+="-Os -ffunction-sections -fdata-sections"
+ export LDFLAGS+="-Wl,--gc-sections"
++python3 /inputs/remediation.py jq-configure "$PWD" || exit 1
+ ./configure --host=arm-linux-gnueabihf --disable-docs
++python3 /inputs/remediation.py libtool "$PWD"
+--- a/src/rRTSPServer/init.rRTSPServer
++++ b/src/rRTSPServer/init.rRTSPServer
+@@ -32,6 +32,7 @@
+ fi
+ tar zxvf ${ARCHIVE_FDKAAC}
+ mv fdk-aac-${FDKAAC_VER} fdk-aac
++python3 /inputs/remediation.py fdk "$SCRIPT_DIR/fdk-aac" || exit 1
+ cd fdk-aac
+ 
+ ./autogen.sh || exit 1
+--- a/src/www/compile.www
++++ b/src/www/compile.www
+@@ -51,7 +51,7 @@
+ # To exlude more directories add the following line to the find command (after "-type f")
+ # -not \( -path './_install/www/DIRECTORY_NAME/*' -prune \)
+ echo "Aplying GZIP Compression to files..."
+-find ./_install/www/* -type f -not \( -path './_install/www/cgi-bin/*' -prune \) -exec gzip -f -9 {} +
++find ./_install/www/* -type f -not \( -path './_install/www/cgi-bin/*' -prune \) -exec gzip -n -f -9 {} +
+ 
+ echo "Copying the cgi-bin folder..."
+ cp ./httpd/cgi-bin/* ./_install/www/cgi-bin
+--- a/src/mjpeg-avi/init.mjpeg-avi
++++ b/src/mjpeg-avi/init.mjpeg-avi
+@@ -11,2 +11,3 @@
+ cp ../create_avi.sh .
+-patch -p0 < ../makefile.patch
++patch -p0 < ../makefile.patch || exit 1
++python3 /inputs/remediation.py avi-time "$PWD" || exit 1
+--- a/src/onvif_simple_server/compile.onvif_simple_server
++++ b/src/onvif_simple_server/compile.onvif_simple_server
+@@ -100,7 +100,7 @@
+     for DIR in device_service deviceio_service events_service generic media_service media2_service ptz_service; do
+         cd ../_install/www/onvif/${DIR}_files
+         rm -f *.gz
+-        for FILE in *.xml; do gzip $FILE; done;
++        for FILE in *.xml; do gzip -n "$FILE"; done;
+         cd $PROJ_PWD
+     done
+ fi
+--- a/scripts/pack_fw.sh
++++ b/scripts/pack_fw.sh
+@@ -55,7 +55,7 @@
+     echo ">>> Packing ${TYPE}_${CAMERA_ID}"
+ 
+     echo -n "    Creating jffs2 filesystem in $DIR/${TYPE}_${CAMERA_ID}.jffs2... "
+-    mkfs.jffs2 -l -e 0x10000 -r $DIR/$TYPE -o $OUT/${TYPE}_${CAMERA_ID}.jffs2 || exit 1
++    mkfs.jffs2 -f -l -e 0x10000 -r $DIR/$TYPE -o $OUT/${TYPE}_${CAMERA_ID}.jffs2 || exit 1
+     echo "done!"
+ }
+ 
+@@ -190,7 +190,7 @@
+ cp -r $TMP_DIR/home/yi-hack/etc/* $TMP_DIR/home/yi-hack/etc_defaults/
+ rm -f $TMP_DIR/home/yi-hack/etc_defaults/proxychains.conf
+ rm -rf $TMP_DIR/home/yi-hack/etc_defaults/wm_res
+-7za a $TMP_DIR/home/yi-hack/etc_defaults/defaults.7z $TMP_DIR/home/yi-hack/etc_defaults/* > /dev/null
++7za a -mtc=off -mta=off -mtm=off $TMP_DIR/home/yi-hack/etc_defaults/defaults.7z $TMP_DIR/home/yi-hack/etc_defaults/* > /dev/null
+ mv $TMP_DIR/home/yi-hack/etc_defaults/defaults.7z $TMP_DIR/home/yi-hack/etc/defaults.7z
+ rm -rf $TMP_DIR/home/yi-hack/etc_defaults
+ echo "done!"
+@@ -243,7 +243,7 @@
+ 
+ # create tar.gz
+ rm -f $OUT_DIR/*.tgz
+-tar zcvf $OUT_DIR/${CAMERA_NAME}_${VER}.tgz -C $OUT_DIR sys_$CAMERA_ID home_$CAMERA_ID
++tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner -zcvf $OUT_DIR/${CAMERA_NAME}_${VER}.tgz -C $OUT_DIR sys_$CAMERA_ID home_$CAMERA_ID
+ 
+ # Cleanup
+ echo -n ">>> Cleaning up the tmp folder... "

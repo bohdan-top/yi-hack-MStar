@@ -15,6 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 INVENTORY = ROOT / "ci/fw008/input-inventory.json"
 BASE = "c8582405b2c3c0e3b80219b0e71e21785a482867"
+SOURCE_DATE_EPOCH = 1790534186
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -59,7 +60,7 @@ def validate_lock(lock, source):
         require(SHA.fullmatch(sha), "Unpinned submodule")
     provenance = lock.get("additional_inputs")
     require(isinstance(provenance, list) and bool(provenance),
-            "Missing reviewed SDK, base image and host package provenance")
+            "Missing reviewed toolchain/sysroot, base image and host package provenance")
     for entry in provenance:
         require(bool(entry.get("source")) and bool(entry.get("version")) and
                 "UNRESOLVED" not in entry["version"] and
@@ -83,10 +84,15 @@ def validate_lock(lock, source):
                     "Only explicit module archives are accepted")
     required = {"source.tar", "builder.tar", "stock_firmware/y203c/home_y203c.tgz",
                 "stock_firmware/y203c/sys_y203c.tgz"}
-    require(required <= seen, "Missing SDK/builder/source/stock image inputs")
+    require(required <= seen, "Missing builder/source/stock image inputs")
     if source == BASE:
         inv = read_inventory()
         require({x["path"] for x in inv["files"]} <= seen, "Missing baseline archive")
+        approved_hashes = {x["path"]: x["sha256"] for x in inv["files"]
+                           if x["path"].startswith("src/") and x["sha256"]}
+        require(all(item["sha256"] == approved_hashes[item["path"]]
+                    for item in files if item["path"] in approved_hashes),
+                "Baseline archive digest differs from independent public provenance")
         mdnsd = next(x for x in files if x["path"] == "src/mdnsd/mdnsd-master.zip")
         require(SHA.fullmatch(mdnsd["version"]) and mdnsd["source"] ==
                 "https://github.com/troglobit/mdnsd/archive/" + mdnsd["version"] + ".zip",
@@ -113,8 +119,41 @@ def command(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-def docker_args(image, stage, work):
-    return ["docker", "run", "--rm", "--pull=never", "--network=none",
+def remediation_policy(approved_digest, source):
+    if approved_digest is None:
+        return None
+    require(source == BASE and DIGEST.fullmatch(approved_digest),
+            "Remediation requires the reviewed baseline and explicit patch digest")
+    require(digest(ROOT / "ci/fw008/remediation.patch") == approved_digest,
+            "Unapproved remediation patch")
+    return {"source_sha": BASE, "patch_sha256": approved_digest,
+            "source_date_epoch": SOURCE_DATE_EPOCH, "build_kind": "patched-baseline"}
+
+
+def build_identity(source, policy):
+    return {"source_sha": source,
+            "build_kind": ("patched-baseline" if policy else
+                           "pristine-baseline" if source == BASE else "reviewed-fork"),
+            "patch_sha256": policy["patch_sha256"] if policy else None,
+            "source_date_epoch": policy["source_date_epoch"] if policy else None}
+
+
+def docker_args(image, stage, work, cpus=None, memory_gib=None, observation_id=None):
+    limits = []
+    if cpus is not None:
+        available = sorted(os.sched_getaffinity(0))
+        require(1 <= cpus <= len(available), "CPU limit exceeds available logical processors")
+        limits += ["--cpuset-cpus", ",".join(map(str, available[:cpus])), "--cpus", str(cpus),
+                   "--env", "MAKEFLAGS=-j1", "--env", "FW008_JOBS=1"]
+    if memory_gib is not None:
+        require(memory_gib >= 1, "Invalid memory limit")
+        limits += ["--memory", f"{memory_gib}g", "--memory-swap", f"{memory_gib}g"]
+    # The pristine rRTSPServer Makefile has unordered library prerequisites.
+    # Keep compilation serial independently of the configurable container quota.
+    if observation_id is not None:
+        require(re.fullmatch(r"[0-9a-f]{32}", observation_id), "Invalid observation ID")
+        limits += ["--label", "local.fw001.observation=" + observation_id]
+    return ["docker", "run", "--rm", *limits, "--pull=never", "--network=none",
             "--cap-drop=ALL", "--cap-add=CHOWN", "--cap-add=DAC_OVERRIDE",
             "--cap-add=FOWNER", "--security-opt=no-new-privileges",
             "--log-driver=none", "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev",
@@ -136,9 +175,9 @@ def public_preflight(source, mode):
             "Public inventory contains an invalid SHA-256")
     print("Target: y203c; source: " + source)
     print(f"Inventory: {len(inventory['files'])} inputs, "
-          f"{sum(x['sha256'] is not None for x in inventory['files'])} published candidate digests.")
+          f"{sum(x['sha256'] is not None for x in inventory['files'])} provenance-backed candidate digests.")
     print("Public preflight: inventory present; private inputs NOT VERIFIED; full build NOT RUN.")
-    require(mode != "full", "Hosted full build disabled: use trusted offline local build with approved inputs")
+    require(mode == "preflight", "Hosted compilation disabled: use trusted offline local build with approved inputs")
 
 
 def verified_outputs(work):
@@ -189,14 +228,18 @@ def local(args):
     require(hashlib.sha256(raw).hexdigest() == args.approved_lock_sha256, "Lock digest mismatch")
     lock = json.loads(raw)
     validate_lock(lock, args.source)
-    with tempfile.TemporaryDirectory(prefix="fw008-") as temp:
+    policy = remediation_policy(getattr(args, "approved_patch_sha256", None), args.source)
+    with tempfile.TemporaryDirectory(prefix="fw008-", dir=args.temp_root) as temp:
         stage = Path(temp) / "inputs"
         stage.mkdir()
         stage_inputs(lock, args.source, inputs, stage)
         print("Private input staging and SHA-256 checks passed; no firmware compiled yet.")
         if args.mode == "preflight":
             return
-        require(args.output, "Full build requires a new private --output directory")
+        require(args.output, "Build requires a new private --output directory")
+        module = getattr(args, "diagnostic_module", None)
+        require((args.mode == "diagnostic" and module in ("jq", "rRTSPServer")) or
+                (args.mode == "full" and module is None), "Explicit diagnostic module/mode required")
         output = args.output.resolve()
         require(not output.is_relative_to(ROOT) and not output.exists(), "Output must be new and outside checkout")
         require(shutil.which("docker"), "Docker CLI required")
@@ -214,6 +257,12 @@ def local(args):
         shutil.copyfile(ROOT / "ci/fw008/verify-source.py", stage / "verify-source.py")
         shutil.copyfile(ROOT / "ci/fw008/download-guard.sh", stage / "download-guard.sh")
         shutil.copyfile(ROOT / "ci/fw008/baseline_aliases.py", stage / "baseline_aliases.py")
+        if policy:
+            for name in ("remediation.py", "remediation.patch"):
+                shutil.copyfile(ROOT / "ci/fw008" / name, stage / name)
+            (stage / "remediation.json").write_text(json.dumps(policy))
+        if module:
+            (stage / "diagnostic-module").write_text(module + "\n")
         with (output / "private-build.log").open("wb") as log:
             command(["docker", "load", "--input", str(stage / "builder.tar")],
                     stdout=log, stderr=subprocess.STDOUT)
@@ -222,8 +271,10 @@ def local(args):
             require(info["Id"] == lock["image_id"] and info["Architecture"] == "amd64" and
                     not info["Config"].get("Volumes") and info["Os"] == "linux",
                     "Unexpected builder identity/platform/volumes")
-            command(docker_args(lock["image_id"], stage, work), stdout=log, stderr=subprocess.STDOUT)
-        expected = verified_outputs(work)
+            command(docker_args(lock["image_id"], stage, work, args.cpus, args.memory_gib, getattr(args, "observation_id", None)), stdout=log, stderr=subprocess.STDOUT)
+        expected = [work / "diagnostic.tar"] if module else verified_outputs(work)
+        require(all(p.is_file() and not p.is_symlink() and p.stat().st_size > 0 for p in expected),
+                "Missing build outputs")
         checksums = {}
         for p in expected:
             dest = output / p.name
@@ -231,25 +282,38 @@ def local(args):
             checksums[p.name] = digest(dest)
         entrypoint = actual
         (output / "metadata.json").write_text(json.dumps({
-            "target": "y203c", "source_sha": args.source, "entrypoint_sha": entrypoint,
+            "target": "y203c", **build_identity(args.source, policy), "entrypoint_sha": entrypoint,
             "workflow_sha": None, "lock_sha256": args.approved_lock_sha256,
             "submodules": lock["submodules"], "builder_image": lock["image_id"],
             "output_sha256": checksums, "release_approved": False,
-            "baseline_archive_aliases": args.source == BASE
+            "baseline_archive_aliases": args.source == BASE,
+            "requested_cpus": args.cpus, "requested_memory_gib": args.memory_gib, "compilation_jobs": 1,
+            "observation_id": getattr(args, "observation_id", None),
+            "execution_kind": "module-diagnostic" if module else "firmware-candidate",
+            "diagnostic_module": module,
+            "remediation_provenance": [json.loads(line) for line in
+                (work / "remediation-provenance.jsonl").read_text().splitlines()] if policy else []
         }, indent=2) + "\n")
-        print("Full local build produced private outputs; NOT release-approved.")
+        print("Diagnostic module compiled; full firmware NOT RUN." if module else
+              "Full local build produced private outputs; NOT release-approved.")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["preflight", "full"], default="preflight")
+    parser.add_argument("--mode", choices=["preflight", "full", "diagnostic"], default="preflight")
+    parser.add_argument("--diagnostic-module", choices=["jq", "rRTSPServer"])
     parser.add_argument("--source", default=BASE)
     parser.add_argument("--public", action="store_true")
     parser.add_argument("--lock", type=Path)
     parser.add_argument("--inputs", type=Path)
     parser.add_argument("--approved-lock-sha256")
     parser.add_argument("--approved-entrypoint")
+    parser.add_argument("--approved-patch-sha256")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--temp-root", type=Path)
+    parser.add_argument("--cpus", type=int)
+    parser.add_argument("--memory-gib", type=int)
+    parser.add_argument("--observation-id")
     args = parser.parse_args()
     try:
         if args.public:
