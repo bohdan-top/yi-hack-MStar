@@ -37,29 +37,17 @@ Review findings and narrow fixes:
   integrated suite, watchdog runtime, ARM builds and device are **NOT RUN**
   in this follow-up. No private inputs were accessible.
 
-### Close the Wi-Fi risk without an unnecessary dependency rewrite
+### Wi-Fi residual risk — deferred to FW-005 (owner decision, 2026-12-02)
 
-The retained binary reports `wpa_supplicant v0.8.x`; its firmware release
-date does not establish the patch level. VLAN and WAN denial do not protect
-the radio handshake. See the [2017 hostap advisory](https://w1.fi/security/2017-1/wpa-packet-number-reuse-with-replayed-messages.txt)
-and [AP workaround limitations](https://lists.infradead.org/pipermail/hostap/2017-October/038005.html).
-
-1. On the approved private stock image, record the exact supplicant SHA-256,
-   ELF/driver integration, and applicable key installation features. Determine
-   whether the relevant PTK/GTK/IGTK reinstallation protections were
-   backported using reviewed binary/source evidence or a controlled authorized
-   lab validation. Absence of P2P strings is not sufficient proof.
-2. If the binary is not demonstrably protected, investigate the actual AP
-   model/firmware. A patched hostapd AP with
-   `wpa_disable_eapol_key_retries=1` is a conditional workaround for
-   several handshake attacks, not blanket client protection. Use WPA2-CCMP,
-   exclude unused FT/TDLS/WNM-Sleep paths as applicable, and independently
-   verify that the specific remaining exposures are mitigated and association
-   is reliable. Record evidence or keep this gate blocked. Do not silently
-   treat an ordinary updated router as sufficient.
-3. Only if the above cannot establish effective mitigation, prepare the
-   smallest patched, ABI-compatible supplicant replacement and repeat the
-   build and Wi-Fi validation. Avoid upgrading unrelated libraries.
+The stock `wpa_supplicant v0.8.x` patch level remains **NOT VERIFIED**.
+The owner explicitly accepts this residual KRACK risk for the isolated
+private home deployment and defers the investigation and any fix to
+[FW-005](../tasks/fw-005-dependency-hardening.md). It is not a blocker for
+FW-002 or FW-012. This exception is limited to this risk and this deployment;
+it is not evidence that the vulnerability is absent or mitigated. VLAN/WAN
+denial does not protect the radio handshake, and plaintext RTSP could be
+exposed to a nearby radio attacker. The external isolation contract and
+all other acceptance gates remain mandatory.
 
 ### Required local continuation
 
@@ -85,7 +73,7 @@ and [AP workaround limitations](https://lists.infradead.org/pipermail/hostap/201
   output folders and the independently verified reference directory/archive.
   Require the full PASS, distinct observations, identical output hashes,
   and zero unexplained differences. Record the new candidate hashes.
-- Complete the Wi-Fi disposition above, review the final diff and only then
+- Review the final diff and only then
   mark PR #5 ready for merge. FW-012 remains separately gated; see its
   [execution checklist](../tasks/fw-012-safe-upgrade-and-release-gates.md#execution-checklist).
 
@@ -153,7 +141,7 @@ Avoid restoring old SD upgrade backups over the live configuration.
 | --- | --- |
 | Standard rRTSPServer and LIVE555 2023.01.19 | The native RTSP TCP parser is reachable from the authorized phone. The patched server requires Digest authentication for initial media requests and existing session commands, rejects RTP over UDP and never dispatches RTSP-over-HTTP tunneling. These changes cover the session authorization behavior described in [CVE-2026-41470](https://security-tracker.debian.org/tracker/CVE-2026-41470) and remove the HTTP/mixed-transport paths associated with [CVE-2026-38998](https://nvd.nist.gov/vuln/detail/CVE-2026-38998). The registered streams use fixed H.264 and audio FIFOs. The compiled daemon has no Matroska markers and never selects a filesystem media handler from the requested URL. The Matroska parser that the upstream and Fedora security reports tie to CVE-2023-37117 is outside those paths. [LIVE555 changelog](https://download.live555.com/changelog.txt), [Fedora security review](https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2023-37117) |
 | BusyBox 1.36.1 and stock Wi-Fi components | The candidate only uses BusyBox DHCPv4 on the isolated Wi-Fi network. The router and layer-2 policy must block untrusted DHCP senders because the client parser can receive unauthenticated replies. No DHCPv6 path is launched. The shipped shell utilities read firmware-controlled scripts and bounded provisioning data. The HTTP, Telnet and FTP applets have no service start path in this profile. [BusyBox tracker](https://security-tracker.debian.org/tracker/source-package/busybox) |
-| Stock Wi-Fi supplicant | The packaged executable reports `wpa_supplicant v0.8.x`; the downstream patch level is unknown. The binary showed no Wi-Fi Direct/P2P control strings. The vendor advisory covers WPA key reuse on Wi-Fi clients, a radio-layer risk outside VLAN and WAN firewall enforcement. FW-002 readiness remains open until the target supplicant's protection is established or a verified mitigation is in place. [Hostap advisory](https://w1.fi/security/2017-1/wpa-packet-number-reuse-with-replayed-messages.txt) |
+| Stock Wi-Fi supplicant | The packaged executable reports `wpa_supplicant v0.8.x`; the downstream patch level is unknown. The binary showed no Wi-Fi Direct/P2P control strings. The vendor advisory covers WPA key reuse on Wi-Fi clients, a radio-layer risk outside VLAN and WAN firewall enforcement. Protection is NOT VERIFIED; owner accepts the residual risk for the private isolated deployment and defers investigation to FW-005. [Hostap advisory](https://w1.fi/security/2017-1/wpa-packet-number-reuse-with-replayed-messages.txt) |
 | Stock y203c 4.5.0.0C_201910080934 | The retained proprietary application components have unknown individual versions. Retain `dispatch`, `rmm`, `mp4record`, stock Wi-Fi components and a bounded `cloud` encoder-buffer bootstrap. Only the offline `cloudAPI_fake` is used. The packed init removes automatic package updates and the factory script. Recording media is mounted with no executable or device access, the closed dispatch factory path is masked, and the stock OTA entry point called by cloud returns failure. Verify actual outbound traffic, listeners, recording and media behavior in FW-012. |
 | Web UI, CGI, discovery and administration | The stock and hack boot paths and the direct service script have no start path for the Web UI, CGI updater, SSH, Telnet, FTP, ONVIF, discovery, MQTT, proxy, upload or speaker. Upstream PRs [602](https://github.com/roleoroleo/yi-hack-MStar/pull/602), [603](https://github.com/roleoroleo/yi-hack-MStar/pull/603) and [606](https://github.com/roleoroleo/yi-hack-MStar/pull/606) address disabled CGI paths. The failure in [604](https://github.com/roleoroleo/yi-hack-MStar/pull/604) demonstrates why the former hosts blacklist cannot serve as the isolation boundary. The deployment must enforce external egress denial. |
 
@@ -225,5 +213,5 @@ ledger and zero unexplained differences.
 | Official archive SHA-256 | `ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796` |
 
 Historical build validation passed for the identified pair only. The new
-candidate has not been built or accepted. The stock Wi-Fi supplicant
-disposition and final review remain open. The camera remains untouched. [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5)
+candidate has not been built or accepted. Final review remains open;
+KRACK investigation is deferred to FW-005 by owner decision. The camera remains untouched. [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5)
