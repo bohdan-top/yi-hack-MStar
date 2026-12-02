@@ -1,6 +1,32 @@
 --- live/liveMedia/RTSPServer.cpp
 +++ live/liveMedia/RTSPServer.cpp
-@@ -790,7 +790,6 @@
+@@ -327,6 +327,8 @@
+     } while (sotcp != NULL);
+     fTCPStreamingDatabase->Remove((char const*)socketNum);
+   }
++
++  RTPInterface::clearServerRequestAlternativeByteHandler(envir(), socketNum);
+ }
+ 
+ 
+@@ -339,7 +341,7 @@
+   : GenericMediaServer::ClientConnection(ourServer, clientSocket, clientAddr, useTLS),
+     fOurRTSPServer(ourServer), fClientInputSocket(fOurSocket), fClientOutputSocket(fOurSocket),
+     fPOSTSocketTLS(envir()), fAddressFamily(clientAddr.ss_family),
+-    fIsActive(True), fRecursionCount(0), fOurSessionCookie(NULL), fScheduledDelayedTask(0) {
++    fIsActive(True), fRecursionCount(0), fCurrentCSeq(NULL), fOurSessionCookie(NULL), fScheduledDelayedTask(0) {
+   resetRequestBuffer();
+ }
+ 
+@@ -351,6 +353,7 @@
+   }
+   
+   closeSocketsRTSP();
++  delete[] fCurrentCSeq;
+ }
+ 
+ // Handler routines for specific RTSP commands:
+@@ -790,7 +793,6 @@
      char sessionIdStr[RTSP_PARAM_STRING_MAX];
      unsigned contentLength = 0;
      Boolean urlIsRTSPS;
@@ -8,7 +34,7 @@
      fLastCRLF[2] = '\0'; // temporarily, for parsing
      Boolean parseSucceeded = parseRTSPRequestString((char*)fRequestBuffer, fLastCRLF+2 - fRequestBuffer,
  						    cmdName, sizeof cmdName,
-@@ -821,12 +820,16 @@
+@@ -821,12 +823,17 @@
        if (requestIncludedSessionId) {
  	clientSession
  	  = (RTSPServer::RTSPClientSession*)(fOurRTSPServer.lookupClientSession(sessionIdStr));
@@ -17,9 +43,11 @@
 -    
 -      // We now have a complete RTSP request.
 -      // Handle the specified command (beginning with commands that are session-independent):
+-      fCurrentCSeq = cseq;
 +      }
 +
-       fCurrentCSeq = cseq;
++      delete[] fCurrentCSeq;
++      fCurrentCSeq = strDup(cseq);
 +      // A session ID alone must not authorize activity on the session.
 +      if (clientSession != NULL) {
 +        if (!authenticationOK(cmdName, urlSuffix, (char const*)fRequestBuffer)) {
@@ -30,7 +58,7 @@
  
        // If the request specified the wrong type of URL
        // (i.e., "rtsps" instead of "rtsp", or vice versa), then send back a 'redirect':
-@@ -883,7 +886,6 @@
+@@ -883,7 +890,6 @@
  	}
  	if (clientSession != NULL) {
  	  clientSession->handleCmd_SETUP(this, urlPreSuffix, urlSuffix, (char const*)fRequestBuffer);
@@ -38,7 +66,7 @@
  	} else if (areAuthenticated) {
  #ifdef DEBUG
  	  fprintf(stderr, "Calling handleCmd_sessionNotFound() (case 2)\n");
-@@ -924,75 +926,17 @@
+@@ -924,75 +930,17 @@
  	handleCmd_notSupported();
        }
      } else {
@@ -119,7 +147,23 @@
      
      // Check whether there are extra bytes remaining in the buffer, after the end of the request (a rare case).
      // If so, move them to the front of our buffer, and keep processing it, because it might be a following, pipelined request.
-@@ -1520,14 +1464,16 @@
+@@ -1500,15 +1448,6 @@
+     }
+     // ASSERT: subsession != NULL
+     
+-    void*& token = fStreamStates[trackNum].streamToken; // alias
+-    if (token != NULL) {
+-      // We already handled a "SETUP" for this track (to the same client),
+-      // so stop any existing streaming of it, before we set it up again:
+-      subsession->pauseStream(fOurSessionId, token);
+-      fOurRTSPServer.unnoteTCPStreamingOnSocket(fStreamStates[trackNum].tcpSocketNum, this, trackNum);
+-      subsession->deleteStream(fOurSessionId, token);
+-    }
+-
+     // Look for a "Transport:" header in the request string, to extract client parameters:
+     StreamingMode streamingMode;
+     char* streamingModeString = NULL; // set when RAW_UDP streaming is specified
+@@ -1520,34 +1459,31 @@
  			 clientsDestinationAddressStr, clientsDestinationTTL,
  			 clientRTPPortNum, clientRTCPPortNum,
  			 rtpChannelId, rtcpChannelId);
@@ -144,3 +188,71 @@
      }
      if (streamingMode == RTP_TCP) fTCPStreamIdCount += 2;
      
+     Port clientRTPPort(clientRTPPortNum);
+     Port clientRTCPPort(clientRTCPPortNum);
+     
+-    // Next, check whether a "Range:" or "x-playNow:" header is present in the request.
+-    // This isn't legal, but some clients do this to combine "SETUP" and "PLAY":
+-    double rangeStart = 0.0, rangeEnd = 0.0;
+-    char* absStart = NULL; char* absEnd = NULL;
+-    Boolean startTimeIsNow;
+-    if (parseRangeHeader(fFullRequestStr, rangeStart, rangeEnd, absStart, absEnd, startTimeIsNow)) {
+-      delete[] absStart; delete[] absEnd;
+-      fStreamAfterSETUP = True;
+-    } else if (parsePlayNowHeader(fFullRequestStr)) {
+-      fStreamAfterSETUP = True;
+-    } else {
+-      fStreamAfterSETUP = False;
+-    }
+-    
++    // A rejected SETUP must leave the previous shared stream intact.
++    void*& token = fStreamStates[trackNum].streamToken;
++    if (token != NULL) {
++      subsession->pauseStream(fOurSessionId, token);
++      fOurRTSPServer.unnoteTCPStreamingOnSocket(fStreamStates[trackNum].tcpSocketNum, this, trackNum);
++      subsession->deleteStream(fOurSessionId, token);
++      token = NULL;
++    }
++
+     // Then, get server parameters from the 'subsession':
+     if (streamingMode == RTP_TCP) {
+       // Note that we'll be streaming over the RTSP TCP connection:
+--- live/liveMedia/RTPInterface.cpp
++++ live/liveMedia/RTPInterface.cpp
+@@ -434,6 +434,7 @@
+ }
+ 
+ SocketDescriptor::~SocketDescriptor() {
++  fDeleteMyselfNext = False;
+   fEnv.taskScheduler().turnOffBackgroundReadHandling(fOurSocketNum);
+   removeSocketDescription(fEnv, fOurSocketNum);
+ 
+@@ -510,10 +511,14 @@
+ void SocketDescriptor::tcpReadHandler(SocketDescriptor* socketDescriptor, int mask) {
+   // Call the read handler until it returns false, with a limit to avoid starving other sockets
+   unsigned count = 2000;
++  Boolean areInRecursiveCall = socketDescriptor->fAreInReadHandlerLoop;
++
+   socketDescriptor->fAreInReadHandlerLoop = True;
+   while (!socketDescriptor->fDeleteMyselfNext && socketDescriptor->tcpReadHandler1(mask) && --count > 0) {}
+-  socketDescriptor->fAreInReadHandlerLoop = False;
+-  if (socketDescriptor->fDeleteMyselfNext) delete socketDescriptor;
++  if (!areInRecursiveCall) {
++    socketDescriptor->fAreInReadHandlerLoop = False;
++    if (socketDescriptor->fDeleteMyselfNext) delete socketDescriptor;
++  }
+ }
+ 
+ Boolean SocketDescriptor::tcpReadHandler1(int mask) {
+--- live/liveMedia/OnDemandServerMediaSubsession.cpp
++++ live/liveMedia/OnDemandServerMediaSubsession.cpp
+@@ -604,9 +604,6 @@
+ 
+   if (dests->isTCP) {
+     if (fRTPSink != NULL) {
+-      // Comment out the following, because it prevents the "RTSPClientConnection" object
+-      // from being closed after handling a "TEARDOWN": #####
+-      //RTPInterface::clearServerRequestAlternativeByteHandler(fRTPSink->envir(), dests->tcpSocketNum);
+       fRTPSink->removeStreamSocket(dests->tcpSocketNum, dests->rtpChannelId);
+     }
+     if (fRTCPInstance != NULL) {

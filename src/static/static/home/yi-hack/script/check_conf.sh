@@ -194,7 +194,10 @@ if [ -f "$PROVISION_FILE" ] && [ ! -L "$PROVISION_FILE" ]; then
                 print "RTSP=yes"
             }
         ' "$PROVISION_FILE" "$SYSTEM_CONF_FILE" > "$PROFILE_TMP"; then
-        mv -f "$PROFILE_TMP" "$SYSTEM_CONF_FILE" || exit 1
+        if ! mv -f "$PROFILE_TMP" "$SYSTEM_CONF_FILE"; then
+            rm -f "$PROFILE_TMP"
+            exit 1
+        fi
         rm -f "$PROVISION_FILE"
     else
         rm -f "$PROFILE_TMP"

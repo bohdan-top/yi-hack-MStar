@@ -210,6 +210,24 @@ cat > '{credentials}'
         self.assertIn("streamingMode != RTP_TCP", added)
         self.assertNotIn("parseHTTPRequestString", added)
         self.assertNotIn("playAfterSetup", added)
+        self.assertLess(added.index('handleCmd_unsupportedTransport()'), added.index('deleteStream(fOurSessionId, token)'))
+        self.assertIn('token = NULL;', added)
+        self.assertIn('fCurrentCSeq = strDup(cseq);', added)
+        self.assertIn('clearServerRequestAlternativeByteHandler(envir(), socketNum);', added)
+        self.assertIn('if (!areInRecursiveCall)', added)
+
+    def test_packed_cgi_updater_only_returns_forbidden(self):
+        packer = (ROOT / 'scripts/pack_fw.sh').read_text()
+        start = packer.index("\n#!/bin/sh\n", packer.index('<<\'FW002_CGI_DISABLED\''))
+        end = packer.index('\nFW002_CGI_DISABLED', start)
+        updater = packer[start:end]
+        for operation in ('get=info', 'get=upgrade'):
+            with self.subTest(operation=operation):
+                result = subprocess.run(['sh', '-x', '-c', updater],
+                                        env=dict(os.environ, QUERY_STRING=operation), capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertTrue(result.stdout.startswith(b'Status: 403 Forbidden\r\n'))
+                self.assertNotRegex(result.stderr.decode(), r'(?m)^\+ (wget|tar|mv|cp|reboot)\b')
 
 
 if __name__ == "__main__":

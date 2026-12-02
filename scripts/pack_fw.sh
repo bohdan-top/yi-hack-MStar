@@ -191,6 +191,12 @@ if [ "$CAMERA_ID" = y203c ]; then
     cp "$TMP_DIR/home/yi-hack/script/mount_local_sd.sh" "$TMP_DIR/home/app/script/mount_sd.sh" || exit 1
     # The retained cloud buffer helper references the stock OTA executable.
     printf '#!/bin/sh\nexit 1\n' > "$TMP_DIR/home/app/upgrade_firmware" || exit 1
+    # Keep the upstream CGI updater inert even if an HTTP server is started manually.
+    cat > "$TMP_DIR/home/yi-hack/www/cgi-bin/fw_upgrade.sh" <<'FW002_CGI_DISABLED' || exit 1
+#!/bin/sh
+printf 'Status: 403 Forbidden\r\nContent-Type: text/plain\r\n\r\nUse verified SD maintenance.\n'
+exit 1
+FW002_CGI_DISABLED
     chmod 0600 "$TMP_DIR/home/yi-hack/etc/system.conf" || exit 1
 fi
 
