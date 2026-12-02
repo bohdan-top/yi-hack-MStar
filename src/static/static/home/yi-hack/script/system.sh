@@ -12,7 +12,7 @@ MODEL_SUFFIX=$(cat /home/yi-hack/model_suffix)
 get_config()
 {
     key=$1
-    grep -w $1 $YI_HACK_PREFIX/$CONF_FILE | cut -d "=" -f2-
+    awk -v key="$1" 'index($0, key "=") == 1 { n++; value=substr($0, length(key)+2) } END { if (n == 1) print value }' "$YI_HACK_PREFIX/$CONF_FILE"
 }
 
 start_buffer()
@@ -45,7 +45,7 @@ log()
     fi
 }
 
-DEBUG_LOG=$(get_config DEBUG_LOG)
+DEBUG_LOG=no # Never log process arguments containing RTSP credentials.
 rm -f /tmp/sd/hack_debug.log
 
 log "Starting system.sh"
@@ -89,7 +89,7 @@ if [ -f $YI_HACK_PREFIX/.fw_upgrade_in_progress ]; then
             cp -f /tmp/sd/.fw_upgrade/$fb $YI_HACK_PREFIX/etc/
         fi
     done
-    chmod 0644 $YI_HACK_PREFIX/etc/*.conf
+    chmod 0600 $YI_HACK_PREFIX/etc/*.conf || exit 1
     if [ -f /tmp/sd/.fw_upgrade/hostname ]; then
         cp -f /tmp/sd/.fw_upgrade/hostname $YI_HACK_PREFIX/etc/
         chmod 0644 $YI_HACK_PREFIX/etc/hostname
@@ -105,7 +105,7 @@ if [ -f $YI_HACK_PREFIX/.fw_upgrade_in_progress ]; then
     rm $YI_HACK_PREFIX/.fw_upgrade_in_progress
 fi
 
-$YI_HACK_PREFIX/script/check_conf.sh
+$YI_HACK_PREFIX/script/check_conf.sh || exit 1
 
 hostname -F $YI_HACK_PREFIX/etc/hostname
 
@@ -113,16 +113,7 @@ if [ -f $YI_HACK_PREFIX/etc/TZ ]; then
     TZ_TMP=`cat $YI_HACK_PREFIX/etc/TZ`
 fi
 
-if [[ x$(get_config USERNAME) != "x" ]] ; then
-    log "Setting username and password"
-    USERNAME=$(get_config USERNAME)
-    PASSWORD=$(get_config PASSWORD)
-    RTSP_USERPWD=$USERNAME:$PASSWORD@
-    ONVIF_USERPWD="user=$USERNAME\npassword=$PASSWORD"
-    echo "/onvif::" > /tmp/httpd.conf
-    echo "/:$USERNAME:$PASSWORD" >> /tmp/httpd.conf
-    chmod 0600 /tmp/httpd.conf
-fi
+# HTTP is disabled; do not generate a second plaintext credential file.
 
 PASSWORD_MD5='$1$$qRPK7m23GJusamGpoGLby/'
 if [[ x$(get_config SSH_PASSWORD) != "x" ]] ; then
@@ -281,7 +272,7 @@ fi
 
 if [[ $(get_config RTSP) == "yes" ]] ; then
     log "Starting rtsp"
-    $START_STOP_SCRIPT rtsp start
+    $START_STOP_SCRIPT rtsp start || log "RTSP provisioning rejected"
 fi
 
 if [[ $(get_config ONVIF) == "yes" ]] ; then
@@ -314,12 +305,13 @@ fi
 
 log "Starting crontab"
 # Add crontab
-CRONTAB=$(get_config CRONTAB)
 FREE_SPACE=$(get_config FREE_SPACE)
+case "$FREE_SPACE" in
+    ''|*[!0-9]*) FREE_SPACE=0 ;;
+esac
 mkdir -p /var/spool/cron/crontabs/
-if [ ! -z "$CRONTAB" ]; then
-    echo -e "$CRONTAB" > /var/spool/cron/crontabs/root
-fi
+# Discard restored/custom cron entries; only firmware-owned jobs are allowed.
+: > /var/spool/cron/crontabs/root || exit 1
 if [[ $(get_config TIME_OSD) == "yes" ]] ; then
     echo "1 * * * * /home/yi-hack/script/update_osd_tz.sh" >> /var/spool/cron/crontabs/root
 fi

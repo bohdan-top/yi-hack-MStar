@@ -16,7 +16,7 @@ HW_ID=$(dd status=none bs=1 count=4 skip=661 if=/tmp/mmap.info | tr '\0' '0' | c
 get_config()
 {
     key=$1
-    grep -w $1 $YI_HACK_PREFIX/$CONF_FILE | cut -d "=" -f2-
+    awk -v key="$1" 'index($0, key "=") == 1 { n++; value=substr($0, length(key)+2) } END { if (n == 1) print value }' "$YI_HACK_PREFIX/$CONF_FILE"
 }
 
 init_config()
@@ -139,102 +139,54 @@ init_config()
 
 start_rtsp()
 {
-    # If "null" use default
+    # FW-002: use only the standard shipped daemon and explicit provisioning.
+    [ "$(get_config RTSP)" = yes ] || return 1
+    [ "$(get_config RTSP_ALT)" = standard ] || return 1
+    LC_ALL=C
+    export LC_ALL
+    local user password stream audio port nr
+    user=$(get_config USERNAME)
+    password=$(get_config PASSWORD)
+    stream=$(get_config RTSP_STREAM)
+    audio=$(get_config RTSP_AUDIO)
+    port=$(get_config RTSP_PORT)
+    nr=$(get_config RTSP_AUDIO_NR_LEVEL)
 
-    if [ "$1" == "low" ] || [ "$1" == "high" ] || [ "$1" == "both" ]; then
-        RTSP_RES=$1
-    fi
-    if [ "$2" == "no" ] || [ "$2" == "yes" ] || [ "$2" == "alaw" ] || [ "$2" == "ulaw" ] || [ "$2" == "pcm" ] || [ "$2" == "aac" ] ; then
-        RTSP_AUDIO=$2
-        RTSP_AUDIO_OPTION="-a "$2
-    fi
+    # The server uses 65-byte credential buffers. Reject empty, oversized and
+    # nonportable credentials rather than allowing anonymous fallback.
+    case "$user" in ''|*[!A-Za-z0-9._~-]*) return 1 ;; esac
+    case "$password" in ''|*[!A-Za-z0-9._~-]*) return 1 ;; esac
+    [ "${#user}" -le 64 ] && [ "${#password}" -le 64 ] || return 1
+    case "$stream" in high|low|both) ;; *) return 1 ;; esac
+    case "$audio" in no|aac|alaw|ulaw|pcm|yes) ;; *) return 1 ;; esac
+    case "$port" in ''|0*|*[!0-9]*) return 1 ;; esac
+    [ "${#port}" -le 5 ] && [ "$port" -le 65535 ] || return 1
+    case "$nr" in ''|*[!0-9]*) return 1 ;; esac
+    [ "${#nr}" -le 2 ] && [ "$nr" -le 30 ] || return 1
 
-    if [ "$RTSP_ALT" == "go2rtc" ]; then
-        echo "streams:" > /tmp/go2rtc.yaml
-        if [ "$RTSP_RES" == "high" ] || [ "$RTSP_RES" == "both" ]; then
-            echo "  ch0_0.h264:" >> /tmp/go2rtc.yaml
-            echo "    - exec:h264grabber_h -m $MODEL_SUFFIX -r high#backchannel=0" >> /tmp/go2rtc.yaml
-        fi
-        if [ "$RTSP_RES" == "low" ] || [ "$RTSP_RES" == "both" ]; then
-            echo "  ch0_1.h264:" >> /tmp/go2rtc.yaml
-            echo "    - exec:h264grabber_l -m $MODEL_SUFFIX -r low#backchannel=0" >> /tmp/go2rtc.yaml
-        fi
+    # Environment variables override the daemon's command line upstream.
+    unset RRTSP_RES RRTSP_CODEC_LOW RRTSP_CODEC_HIGH RRTSP_AUDIO RRTSP_AUDIO_BC \
+        RRTSP_PORT RRTSP_DEBUG RRTSP_USER RRTSP_PWD NR_LEVEL
 
-        echo "" >> /tmp/go2rtc.yaml
-        echo "api:" >> /tmp/go2rtc.yaml
-        echo "  listen: \"\"" >> /tmp/go2rtc.yaml
-        echo "" >> /tmp/go2rtc.yaml
-        echo "webrtc:" >> /tmp/go2rtc.yaml
-        echo "  listen: \"\"" >> /tmp/go2rtc.yaml
-        echo "" >> /tmp/go2rtc.yaml
-        echo "rtsp:" >> /tmp/go2rtc.yaml
-        echo "  listen: \":$RTSP_PORT\"" >> /tmp/go2rtc.yaml
-        if [ ! -z $USERNAME ]; then
-            echo "  username: \"$USERNAME\"" >> /tmp/go2rtc.yaml
-            echo "  password: \"$PASSWORD\"" >> /tmp/go2rtc.yaml
-        fi
-
-        /tmp/sd/yi-hack/bin/go2rtc -c /tmp/go2rtc.yaml -d
-    elif [ "$RTSP_ALT" == "alternative" ]; then
-
-        CODEC_LOW=$(cat /tmp/lowres)
-        if [ ! -z $CODEC_LOW ]; then
-            CODEC_LOW="-c "$CODEC_LOW
-        fi
-        CODEC_HIGH=$(cat /tmp/highres)
-        if [ ! -z $CODEC_HIGH ]; then
-            CODEC_HIGH="-C "$CODEC_HIGH
-        fi
-
-        if [[ $RTSP_RES == "low" ]]; then
-            h264grabber_l -m $MODEL_SUFFIX -r low  -f &
-            sleep 1
-            $RTSP_DAEMON -m $MODEL_SUFFIX -r low $CODEC_LOW $RTSP_AUDIO_OPTION $P_RTSP_PORT $RTSP_USER $RTSP_PASSWORD $RTSP_AUDIO_BC $NR_LEVEL > /dev/null &
-        elif [[ $RTSP_RES == "high" ]]; then
-            h264grabber_h -m $MODEL_SUFFIX -r high -f &
-            sleep 1
-            $RTSP_DAEMON -m $MODEL_SUFFIX -r high $CODEC_HIGH $RTSP_AUDIO_OPTION $P_RTSP_PORT $RTSP_USER $RTSP_PASSWORD $RTSP_AUDIO_BC $NR_LEVEL > /dev/null &
-        elif [[ $RTSP_RES == "both" ]]; then
-            h264grabber_l -m $MODEL_SUFFIX -r low -f &
-            h264grabber_h -m $MODEL_SUFFIX -r high -f &
-            sleep 1
-            $RTSP_DAEMON -m $MODEL_SUFFIX -r both $CODEC_LOW $CODEC_HIGH $RTSP_AUDIO_OPTION $P_RTSP_PORT $RTSP_USER $RTSP_PASSWORD $RTSP_AUDIO_BC $NR_LEVEL > /dev/null &
-        fi
-
-        WD_COUNT=$(ps | grep wd.sh | grep -v grep | grep -c ^)
-        if [ $WD_COUNT -eq 0 ]; then
-            (sleep 30; $YI_HACK_PREFIX/script/wd.sh >/dev/null) &
-        fi
-    else
-
-        CODEC_LOW="h264"
-        CODEC_HIGH="h264"
-        if [[ $MODEL_SUFFIX == H305R ]]; then
-            CODEC_HIGH="h265"
-        fi
-        if [[ $RTSP_RES == "low" ]]; then
-            h264grabber_l -m $MODEL_SUFFIX -r low -f &
-            $RTSP_DAEMON -r low -i -c $CODEC_LOW $RTSP_AUDIO_OPTION $P_RTSP_PORT $RTSP_USER $RTSP_PASSWORD $RTSP_AUDIO_BC $NR_LEVEL > /dev/null &
-        elif [[ $RTSP_RES == "high" ]]; then
-            h264grabber_h -m $MODEL_SUFFIX -r high -f &
-            $RTSP_DAEMON -r high -i -C $CODEC_HIGH $RTSP_AUDIO_OPTION $P_RTSP_PORT $RTSP_USER $RTSP_PASSWORD $RTSP_AUDIO_BC $NR_LEVEL > /dev/null &
-        elif [[ $RTSP_RES == "both" ]]; then
-            h264grabber_l -m $MODEL_SUFFIX -r low -f &
-            h264grabber_h -m $MODEL_SUFFIX -r high -f &
-            $RTSP_DAEMON -r both -i -c $CODEC_LOW -C $CODEC_HIGH $RTSP_AUDIO_OPTION $P_RTSP_PORT $RTSP_USER $RTSP_PASSWORD $RTSP_AUDIO_BC $NR_LEVEL > /dev/null &
-        fi
-
-        WD_COUNT=$(ps | grep wd.sh | grep -v grep | grep -c ^)
-        if [ $WD_COUNT -eq 0 ]; then
-            (sleep 30; $YI_HACK_PREFIX/script/wd.sh >/dev/null) &
-        fi
+    case "$stream" in
+        low|both) "$YI_HACK_PREFIX/bin/h264grabber_l" -m "$MODEL_SUFFIX" -r low -f & ;;
+    esac
+    case "$stream" in
+        high|both) "$YI_HACK_PREFIX/bin/h264grabber_h" -m "$MODEL_SUFFIX" -r high -f & ;;
+    esac
+    # Pass each argument independently; never concatenate a command line.
+    "$YI_HACK_PREFIX/bin/rRTSPServer" -r "$stream" -c h264 -C h264 \
+        -a "$audio" -p "$port" -n "$nr" -u "$user" -w "$password" >/dev/null &
+    WD_COUNT=$(ps | grep wd.sh | grep -v grep | grep -c ^)
+    if [ "$WD_COUNT" -eq 0 ]; then
+        (sleep 30; "$YI_HACK_PREFIX/script/wd.sh" >/dev/null) &
     fi
 }
 
 stop_rtsp()
 {
     killall wd.sh
-    killall $RTSP_DAEMON
+    killall rRTSPServer
 }
 
 start_onvif()
@@ -449,47 +401,29 @@ if [ $# -eq 4 ]; then
     PARAM2=$4
 fi
 
+# Do not initialize optional service settings on start paths.
+if [ "$ACTION" = start ]; then
+    case "$NAME" in
+        rtsp)
+            # Ignore legacy overrides: the provisioned configuration is authoritative.
+            start_rtsp || { echo "RTSP provisioning rejected" >&2; exit 1; }
+            ;;
+        mp4record)
+            [ "$(get_config REC_WITHOUT_CLOUD)" = yes ] || exit 1
+            cd /home/app || exit 1
+            ./mp4record >/dev/null &
+            ;;
+        *)
+            echo "Service outside FW-002 local-only profile" >&2
+            exit 1
+            ;;
+    esac
+    exit 0
+fi
+
 init_config
 
-if [ "$ACTION" == "start" ] ; then
-    if [ "$NAME" == "rtsp" ]; then
-        start_rtsp $PARAM1 $PARAM2
-    elif [ "$NAME" == "onvif" ]; then
-        start_onvif $PARAM1 $PARAM2
-    elif [ "$NAME" == "wsdd" ]; then
-        start_wsdd
-    elif [ "$NAME" == "ftpd" ]; then
-        start_ftpd $PARAM1
-    elif [ "$NAME" == "mqtt" ]; then
-        mqttv4 > /dev/null &
-    elif [ "$NAME" == "mqtt-config" ]; then
-        mqtt-config > /dev/null &
-    elif [ "$NAME" == "mp4record" ]; then
-        cd /home/app
-        if [[ $(get_config TIME_OSD) == "yes" ]] ; then
-            TZP=`TZ=$TZ_TMP date +%z`
-            TZP=${TZP:0:3}:${TZP:3:2}
-            TZ=GMT$TZP ./mp4record > /dev/null &
-        else
-            ./mp4record > /dev/null &
-        fi
-    elif [ "$NAME" == "all" ]; then
-        start_rtsp
-        start_onvif
-        start_wsdd
-        start_ftpd
-        mqttv4 > /dev/null &
-        mqtt-config > /dev/null &
-        cd /home/app
-        if [[ $(get_config TIME_OSD) == "yes" ]] ; then
-            TZP=`TZ=$TZ_TMP date +%z`
-            TZP=${TZP:0:3}:${TZP:3:2}
-            TZ=GMT$TZP ./mp4record > /dev/null &
-        else
-            ./mp4record > /dev/null &
-        fi
-    fi
-elif [ "$ACTION" == "stop" ] ; then
+if [ "$ACTION" == "stop" ] ; then
     if [ "$NAME" == "rtsp" ]; then
         stop_rtsp
     elif [ "$NAME" == "onvif" ]; then

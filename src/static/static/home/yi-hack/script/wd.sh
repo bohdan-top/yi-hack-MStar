@@ -26,7 +26,7 @@ get_camera_config()
 get_config()
 {
     key=$1
-    grep -w $1 $YI_HACK_PREFIX/$CONF_FILE | cut -d "=" -f2-
+    awk -v key="$1" 'index($0, key "=") == 1 { n++; value=substr($0, length(key)+2) } END { if (n == 1) print value }' "$YI_HACK_PREFIX/$CONF_FILE"
 }
 
 restart_rtsp()
@@ -248,8 +248,8 @@ check_wifi()
     fi
 }
 
-if [[ $(get_config RTSP) == "no" ]] ; then
-    exit
+if [ "$(get_config RTSP)" != yes ] || [ "$(get_config RTSP_ALT)" != standard ]; then
+    exit 1
 fi
 
 case $(get_config RTSP_PORT) in
@@ -267,13 +267,10 @@ echo "$(date +'%Y-%m-%d %H:%M:%S') - Starting RTSP watchdog..." >> $LOG_FILE
 
 while true
 do
-    if [[ "$RTSP_ALT" == "standard" ]] ; then
-        check_rtsp
-    elif [[ "$RTSP_ALT" == "alternative" ]] ; then
-        check_rtsp_alt
-    else
-        check_rtsp_go2rtc
+    if [ "$(get_config RTSP)" != yes ] || [ "$(get_config RTSP_ALT)" != standard ]; then
+        exit
     fi
+    check_rtsp
     check_rmm
     # FW-002: do not restart MQTT in the local-only profile.
     check_wifi

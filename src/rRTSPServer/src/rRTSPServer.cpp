@@ -307,15 +307,19 @@ int main(int argc, char** argv)
             break;
 
         case 'u':
-            if (strlen(optarg) < sizeof(user)) {
-                strcpy(user, optarg);
+            if (optarg[0] == '\0' || strlen(optarg) >= sizeof(user)) {
+                fprintf(stderr, "Invalid RTSP credentials\n");
+                return EXIT_FAILURE;
             }
+            strcpy(user, optarg);
             break;
 
         case 'w':
-            if (strlen(optarg) < sizeof(pwd)) {
-                strcpy(pwd, optarg);
+            if (optarg[0] == '\0' || strlen(optarg) >= sizeof(pwd)) {
+                fprintf(stderr, "Invalid RTSP credentials\n");
+                return EXIT_FAILURE;
             }
+            strcpy(pwd, optarg);
             break;
 
         case 'd':
@@ -427,12 +431,14 @@ int main(int argc, char** argv)
     }
 
     str = getenv("RRTSP_USER");
-    if ((str != NULL) && (strlen(str) < sizeof(user))) {
+    if (str != NULL) {
+        if (str[0] == '\0' || strlen(str) >= sizeof(user)) return EXIT_FAILURE;
         strcpy(user, str);
     }
 
     str = getenv("RRTSP_PWD");
-    if ((str != NULL) && (strlen(str) < sizeof(pwd))) {
+    if (str != NULL) {
+        if (str[0] == '\0' || strlen(str) >= sizeof(pwd)) return EXIT_FAILURE;
         strcpy(pwd, str);
     }
 
@@ -441,6 +447,11 @@ int main(int argc, char** argv)
         nr_level = nm;
     }
 
+    // FW-002: anonymous operation is never permitted.
+    if (user[0] == '\0' || pwd[0] == '\0') {
+        fprintf(stderr, "RTSP authentication is required\n");
+        return EXIT_FAILURE;
+    }
     // Begin by setting up our usage environment:
     TaskScheduler* scheduler = BasicTaskScheduler::createNew();
     env = BasicUsageEnvironment::createNew(*scheduler);

@@ -1,5 +1,7 @@
 #!/bin/sh
 
+umask 077
+
 SYSTEM_CONF_FILE="/home/yi-hack/etc/system.conf"
 CAMERA_CONF_FILE="/home/yi-hack/etc/camera.conf"
 MQTTV4_CONF_FILE="/home/yi-hack/etc/mqttv4.conf"
@@ -143,3 +145,23 @@ do
         fi
     fi
 done
+
+# FW-002: restored and legacy files must not override the local-only profile.
+# Retain the provisioned RTSP switch, credentials and supported stream options.
+FIXED_PROFILE="HTTPD=no TELNETD=no SSHD=no FTPD=no BUSYBOX_FTPD=no MDNSD=no DISABLE_CLOUD=yes REC_WITHOUT_CLOUD=yes MQTT=no RTSP_ALT=standard SPEAKER_AUDIO=no SNAPSHOT=no SNAPSHOT_VIDEO=no SNAPSHOT_LOW=no TIMELAPSE=no TIMELAPSE_FTP=no TIMELAPSE_VDT= ONVIF=no ONVIF_WSDD=no ONVIF_AUDIO_BC=NONE TIME_OSD=no NTPD=no NTP_SERVER= PROXYCHAINSNG=no FTP_UPLOAD=no CRONTAB= DEBUG_LOG=no"
+PROFILE_TMP=$(mktemp "$SYSTEM_CONF_FILE.fw002.XXXXXX") || exit 1
+if ! awk -v profile="$FIXED_PROFILE" '
+    BEGIN {
+        n=split(profile, entries, " ")
+        for (i=1; i<=n; i++) {
+            p=index(entries[i], "=")
+            fixed[substr(entries[i], 1, p-1)]=1
+        }
+    }
+    { p=index($0, "="); if (!p || !(substr($0, 1, p-1) in fixed)) print }
+    END { for (i=1; i<=n; i++) print entries[i] }
+' "$SYSTEM_CONF_FILE" > "$PROFILE_TMP" || ! chmod 0600 "$PROFILE_TMP" || ! mv -f "$PROFILE_TMP" "$SYSTEM_CONF_FILE"; then
+    rm -f "$PROFILE_TMP"
+    exit 1
+fi
+chmod 0600 "$SYSTEM_CONF_FILE" "$CAMERA_CONF_FILE" "$MQTTV4_CONF_FILE" || exit 1
