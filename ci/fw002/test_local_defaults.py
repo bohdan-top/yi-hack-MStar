@@ -166,6 +166,39 @@ cat > '{credentials}'
         with self.assertRaises(ValueError):
             module.local_stock_init(stock.replace("ifconfig wlan0 up", "unexpected"))
 
+    def test_tested_source_matches_committed_overlay(self):
+        spec = importlib.util.spec_from_file_location("fw008", ROOT / "ci/fw008/manual-build.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            def git(*args):
+                subprocess.run(["git", "-C", work, *args], check=True, capture_output=True)
+            git("init")
+            git("config", "user.name", "FW-002 fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            git("config", "commit.gpgsign", "false")
+            (root / ".gitignore").write_text("*.tmp\n")
+            files = [root / "src/rRTSPServer/server.cpp", root / "src/static/system.sh",
+                     root / "scripts/pack_fw.sh", root / "scripts/local-stock-init.py"]
+            for path in files:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("committed\n")
+            git("add", ".")
+            git("commit", "-m", "fixture")
+            module.require_pristine_local_profile(root)
+            for path in files:
+                path.write_text("dirty\n")
+                with self.assertRaises(module.Blocked):
+                    module.require_pristine_local_profile(root)
+                git("restore", str(path.relative_to(root)))
+            extra = root / "src/static/extra.tmp"
+            extra.write_text("ignored\n")
+            with self.assertRaises(module.Blocked):
+                module.require_pristine_local_profile(root)
+            extra.unlink()
+            module.require_pristine_local_profile(root)
+
     def test_server_requires_authentication_and_native_tcp(self):
         source = (ROOT / "src/rRTSPServer/src/rRTSPServer.cpp").read_text()
         self.assertLess(source.index("!authStdin || !readCredential(user) || !readCredential(pwd)"),
