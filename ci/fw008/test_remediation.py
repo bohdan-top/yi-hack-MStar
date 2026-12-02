@@ -1,3 +1,4 @@
+import gzip
 import hashlib
 import importlib.util
 import os
@@ -117,6 +118,22 @@ class RemediationTests(unittest.TestCase):
                         r.jq_configure(root)
                     self.assertEqual(configure.read_bytes(), unexpected)
 
+    def test_avimake_build_time_is_fixed_at_the_reviewed_site(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            main = root / 'src/main.c'
+            main.parent.mkdir()
+            before = b'printf("%s compiled %s\\n", argv0, __TIME__);\n'
+            after = b'printf("%s compiled %s\\n", argv0, "18:36:26");\n'
+            main.write_bytes(before)
+            self.assertEqual(r.avi_time(root), [dict(
+                path=main.as_posix(), before_sha256=hashlib.sha256(before).hexdigest(),
+                after_sha256=hashlib.sha256(after).hexdigest())])
+            self.assertEqual(main.read_bytes(), after)
+            with self.assertRaises(ValueError):
+                r.avi_time(root)
+            self.assertEqual(main.read_bytes(), after)
+
     def test_libtool_removes_build_paths_at_link_configuration(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -135,7 +152,8 @@ class RemediationTests(unittest.TestCase):
     def test_patch_applies_to_real_pristine_tracked_scripts_without_fuzz(self):
         root = Path(__file__).resolve().parents[2]
         names = ('src/jq/init.jq', 'src/rRTSPServer/init.rRTSPServer',
-                 'src/www/compile.www', 'scripts/pack_fw.sh')
+                 'src/www/compile.www', 'scripts/pack_fw.sh',
+                 'src/onvif_simple_server/compile.onvif_simple_server', 'src/mjpeg-avi/init.mjpeg-avi')
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             for name in names:
@@ -151,11 +169,39 @@ class RemediationTests(unittest.TestCase):
             configure = jq_init.index('./configure --host=arm-linux-gnueabihf --disable-docs')
             self.assertEqual(jq_init[configure - 1], 'python3 /inputs/remediation.py jq-configure "$PWD" || exit 1')
             self.assertEqual(jq_init[configure + 1], 'python3 /inputs/remediation.py libtool "$PWD"')
+            avi_init = (target / names[5]).read_text().splitlines()
+            reset = avi_init.index('git reset --hard || exit 1')
+            prepare = avi_init.index('patch -p0 < ../makefile.patch || exit 1')
+            self.assertLess(reset, prepare)
+            self.assertEqual(avi_init[prepare + 1], 'python3 /inputs/remediation.py avi-time "$PWD" || exit 1')
             self.assertIn('gzip -n -f -9', (target / names[2]).read_text())
             packer = (target / names[3]).read_text()
             self.assertIn('mkfs.jffs2 -f -l', packer)
             self.assertIn('-mtc=off -mta=off -mtm=off', packer)
             self.assertIn('--sort=name --mtime="@$SOURCE_DATE_EPOCH"', packer)
+
+            onvif = (target / names[4]).read_text().splitlines()
+            compress_xml = next(line.strip() for line in onvif if 'for FILE in *.xml; do gzip' in line)
+            payload = b'<test>firmware fixture</test>\n'
+            outputs = []
+            bash = os.environ.get('FW008_TEST_BASH', 'bash')
+            for attempt, timestamp in enumerate((1700000000, 1700100000)):
+                assets = target / str(attempt)
+                assets.mkdir()
+                xml = assets / 'test file.xml'
+                xml.write_bytes(payload)
+                xml.chmod(0o600)
+                os.utime(xml, (timestamp, timestamp))
+                subprocess.run([bash, '-ec', compress_xml], cwd=assets, check=True, timeout=30)
+                compressed = assets / 'test file.xml.gz'
+                if os.name == 'posix':
+                    self.assertEqual(compressed.stat().st_mode & 0o777, 0o600)
+                encoded = compressed.read_bytes()
+                self.assertEqual(gzip.decompress(encoded), payload)
+                self.assertEqual(encoded[4:8], bytes(4))
+                self.assertEqual(encoded[3] & 8, 0)
+                outputs.append(encoded)
+            self.assertEqual(outputs[0], outputs[1])
 
 
 if __name__ == '__main__':

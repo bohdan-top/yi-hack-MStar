@@ -46,6 +46,11 @@ def fdk(root):
             for name in FDK_FILES]
 
 
+def avi_time(root):
+    _, clock = build_strings()
+    return [replace(root / 'src/main.c', [('__TIME__', clock, 1)])]
+
+
 def jq_configure(root):
     link_dir = '-L${srcdir}/vendor/oniguruma/src'
     old = f'onig_LDFLAGS="{link_dir} -Wl,-rpath,${{libdir}}"'
@@ -74,8 +79,6 @@ def apply(root, patch):
         raise ValueError('Reviewed source epoch mismatch')
     subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', str(patch)],
                    cwd=root, check=True)
-    _, clock = build_strings()
-    return [replace(root / 'src/mjpeg-avi/mjpeg-avi/src/main.c', [('__TIME__', clock, 1)])]
 
 
 def main():
@@ -89,9 +92,12 @@ def main():
             or hashlib.sha256(patch.read_bytes()).hexdigest() != policy.get('patch_sha256')):
         raise ValueError('Remediation policy mismatch')
     if action == 'apply':
-        rows = apply(root, patch)
+        apply(root, patch)
+        rows = []
     elif action == 'fdk':
         rows = fdk(root)
+    elif action == 'avi-time':
+        rows = avi_time(root)
     elif action == 'jq-configure':
         rows = jq_configure(root)
     elif action == 'libtool':

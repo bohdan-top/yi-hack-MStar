@@ -27,6 +27,24 @@
  
  echo "Copying the cgi-bin folder..."
  cp ./httpd/cgi-bin/* ./_install/www/cgi-bin
+--- a/src/mjpeg-avi/init.mjpeg-avi
++++ b/src/mjpeg-avi/init.mjpeg-avi
+@@ -11,2 +11,3 @@
+ cp ../create_avi.sh .
+-patch -p0 < ../makefile.patch
++patch -p0 < ../makefile.patch || exit 1
++python3 /inputs/remediation.py avi-time "$PWD" || exit 1
+--- a/src/onvif_simple_server/compile.onvif_simple_server
++++ b/src/onvif_simple_server/compile.onvif_simple_server
+@@ -100,7 +100,7 @@
+     for DIR in device_service deviceio_service events_service generic media_service media2_service ptz_service; do
+         cd ../_install/www/onvif/${DIR}_files
+         rm -f *.gz
+-        for FILE in *.xml; do gzip $FILE; done;
++        for FILE in *.xml; do gzip -n "$FILE"; done;
+         cd $PROJ_PWD
+     done
+ fi
 --- a/scripts/pack_fw.sh
 +++ b/scripts/pack_fw.sh
 @@ -55,7 +55,7 @@
