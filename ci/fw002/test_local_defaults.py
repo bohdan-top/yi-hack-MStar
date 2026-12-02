@@ -37,6 +37,8 @@ class LocalDefaults(unittest.TestCase):
                           "mqtt_advertise/startup.sh", "$START_STOP_SCRIPT mqtt start"):
             self.assertNotIn(forbidden, boot)
         self.assertNotRegex(watchdog, r"(?m)^\s+check_mqtt\s*$")
+        self.assertIn('[ "$(get_config RTSP_PORT)" = 554 ] || exit 1', watchdog)
+        self.assertIn("RTSP_PORT_NUMBER=554", watchdog)
 
     def test_motion_start_and_boot_order(self):
         boot = (HACK / "script/system.sh").read_text()
@@ -61,13 +63,14 @@ class LocalDefaults(unittest.TestCase):
             system = etc / "system.conf"
             system.write_text(
                 "HTTPD=yes\nHTTPD=yes\nDISABLE_CLOUD=no\nRTSP_ALT=go2rtc\n"
-                "CRONTAB=legacy\nRTSP=yes\nUSERNAME=viewer\nPASSWORD=synthetic-secret\n"
+                "CRONTAB=legacy\nRTSP_PORT=8554\nRTSP_PORT=8555\nRTSP=yes\nUSERNAME=viewer\nPASSWORD=synthetic-secret\n"
             )
             subprocess.run(["sh", "-c", script], check=True)
             data = system.read_text().splitlines()
             for item in ("HTTPD=no", "DISABLE_CLOUD=yes", "RTSP_ALT=standard",
-                         "CRONTAB=", "RTSP=yes", "USERNAME=viewer", "PASSWORD=synthetic-secret"):
+                         "CRONTAB=", "RTSP_PORT=554", "RTSP=yes", "USERNAME=viewer", "PASSWORD=synthetic-secret"):
                 self.assertEqual(data.count(item), 1)
+            self.assertFalse(any(line in ("RTSP_PORT=8554", "RTSP_PORT=8555") for line in data))
             self.assertEqual(system.stat().st_mode & 0o777, 0o600)
             sd_config.write_text("USERNAME=other\nPASSWORD=secret-example\nRTSP_AUDIO=aac\nCRONTAB=bad\n")
             result = subprocess.run(["sh", "-x", "-c", script], check=True, capture_output=True)
@@ -116,7 +119,9 @@ cat > '{credentials}'
 
             for key, value in (("RTSP", "no"), ("RTSP_ALT", "go2rtc"), ("USERNAME", ""),
                                ("PASSWORD", ""), ("PASSWORD", "x" * 65), ("PASSWORD", "bad value"),
-                               ("RTSP_PORT", "65536"), ("RTSP_AUDIO", "invalid"),
+                               ("RTSP_PORT", "65536"), ("RTSP_PORT", "8554"),
+                               ("RTSP_PORT", ""), ("RTSP_PORT", "554\nRTSP_PORT=554"),
+                               ("RTSP_AUDIO", "invalid"),
                                ("PASSWORD", "secret\nPASSWORD=duplicate")):
                 with self.subTest(key=key, value=value):
                     result = invoke("rtsp", **{key: value})
