@@ -1,6 +1,6 @@
 # Firmware roadmap — y203c local-first fork
 
-Status: planning only. No firmware modifications, builds, installation or hardware validation are included in this change.
+Status: FW-001 baseline build validated and merged; FW-002 minimum local-only baseline planned. No hardware installation or validation yet.
 
 ## Goal and constraints
 
@@ -14,7 +14,7 @@ Upstream stable tag [0.5.8](https://github.com/roleoroleo/yi-hack-MStar/releases
 
 | Release | Scope | Gate |
 | --- | --- | --- |
-| 0.1.0 | Security baseline: FW-008, FW-001, FW-002, FW-012 | Controlled initial flash only after pre-flash checks. Daily use only after hardware acceptance including stable phone viewing. |
+| 0.1.0 | Minimum local-only baseline: FW-008, FW-001, FW-002, FW-012 | Controlled initial flash only after pre-flash checks. Daily use only after hardware acceptance including stable phone viewing. |
 | 0.2.0 | Stability: FW-006 | Longer soak, RTSP and SD regression tests; pull forward blocking fixes into 0.1.0. |
 | 0.3.0 | Hardening: FW-005, 007, 009 | Dependency audit, extended tests, CI integration and signed artifacts. Pull forward critical reachable fixes. |
 | 0.4.0 | Optional features: FW-010, 011 | Local API and optional client, only if needed. |
@@ -25,7 +25,7 @@ Upstream stable tag [0.5.8](https://github.com/roleoroleo/yi-hack-MStar/releases
 | --- | --- | --- | --- | --- |
 | FW-008 | [manual ci build](../tasks/fw-008-manual-ci-build.md) | 0.1.0 | P0 | None |
 | FW-001 | [baseline build](../tasks/fw-001-baseline-build.md) | 0.1.0 | P0 | FW-008 |
-| FW-002 | [Security & Privacy Baseline](../tasks/fw-002-security-and-privacy-baseline.md) | 0.1.0 | P0 | FW-001 |
+| FW-002 | [Minimum local-only security baseline](../tasks/fw-002-security-and-privacy-baseline.md) | 0.1.0 | P0 | FW-001 |
 | FW-005 | [dependency hardening](../tasks/fw-005-dependency-hardening.md) | 0.3.0 | P1 | FW-002 |
 | FW-006 | [rtsp and recording stability](../tasks/fw-006-rtsp-and-recording-stability.md) | 0.2.0 | P1 (minimum stability gate P0) | FW-012 |
 | FW-007 | [extended security tests](../tasks/fw-007-extended-security-tests.md) | 0.3.0 | P1 | FW-002; FW-005 |
@@ -36,7 +36,7 @@ Upstream stable tag [0.5.8](https://github.com/roleoroleo/yi-hack-MStar/releases
 
 ## Execution order and safety gates
 
-Start FW-008 (manual CI bootstrap, preflight and input contract), then FW-001 (first successful full baseline build through the same workflow). FW-008 must not depend on a successful firmware build or on future security tests; FW-001 closes the full-build gate; FW-002 implements the complete Security & Privacy Baseline (CGI/cloud fixes, fail-closed defaults, isolation, minimum regression suite and candidate-specific dependency triage); FW-012 independently verifies the final candidate and blocks release until all applicable gates pass. The 0.1.0 implementation consists of four tasks: FW-008 → FW-001 → FW-002 → FW-012. FW-002 replaces the former separate FW-003, FW-004, FW-007.1 and FW-005.1 tasks with mandatory internal sections; no requirement is removed. Pull necessary dependency and minimum stability fixes into 0.1.0 patch PRs without waiting for FW-005/FW-006 completion or creating a circular dependency on FW-012. Re-run affected tests and triage on the final candidate. FW-012 coordinates readiness rather than treating successful compilation as approval to flash. Initial controlled hardware evaluation and deployment approval are separate. Use a trusted router/firewall with WAN deny (IPv4/IPv6), separate camera segment, only authorized client traffic; a camera-side blacklist alone is insufficient. Disable Web UI outside isolated administration windows; RTSP is plaintext and must stay inside the controlled network. If local viewing or motion recording fails, or there is an unmitigated critical reachable defect, do not deploy. No private video/audio in logs or test artifacts.
+Start FW-008 (manual CI bootstrap, preflight and input contract), then FW-001 (first successful full baseline build through the same workflow). FW-008 must not depend on a successful firmware build or on future security tests; FW-001 closes the full-build gate; FW-002 implements the minimum fixed local-only profile (authenticated RTSP, local recording, disabled unused services/CGI, fail-closed exposure controls, external isolation contract, focused tests and reachable-risk triage); FW-012 independently verifies the final candidate and owns host-side SD install/update integrity, recovery and all hardware checks. The 0.1.0 implementation consists of four tasks: FW-008 → FW-001 → FW-002 → FW-012. Broad dependency inventory/upgrades move to FW-005; disabled Web UI/CGI hardening, optional service profiles and extended security tests move to FW-007; optional administration/API remains FW-010. Deferred services stay disabled until their controls pass. Do not defer defects that compromise the enabled profile or its security boundary. Pull necessary dependency and minimum stability fixes into 0.1.0 patch PRs without waiting for FW-005/FW-006 completion or creating a circular dependency on FW-012. Re-run affected tests and triage on the final candidate. FW-012 coordinates readiness rather than treating successful compilation as approval to flash. Initial controlled hardware evaluation and deployment approval are separate. Use a trusted router/firewall with WAN deny (IPv4/IPv6), separate camera segment, only authorized client traffic; a camera-side blacklist alone is insufficient. Keep Web UI/CGI and network administration disabled in 0.1.0; use documented offline provisioning and verified host-side SD updates. RTSP is plaintext and must stay inside the controlled network. If local viewing or motion recording fails, or there is an unmitigated critical reachable defect, do not deploy. No private video/audio in logs or test artifacts.
 
 Every task PR must include scope, pinned inputs, changes, test commands/results, residual risks and NOT VERIFIED items. Keep a release report with reviewed input lock manifest, trusted output digest manifest, exact target, recovery plan, hardware matrix, upgrade and rollback evidence. Subsequent upgrades should be local via SD/manual mechanism, preserving safe settings; no factory restore required when supported by verified upgrade path. Do not assume atomic update or guaranteed rollback.
 
@@ -47,4 +47,4 @@ Every task PR must include scope, pinned inputs, changes, test commands/results,
 - [Upstream #600](https://github.com/roleoroleo/yi-hack-MStar/issues/600), [#601](https://github.com/roleoroleo/yi-hack-MStar/issues/601), [#605](https://github.com/roleoroleo/yi-hack-MStar/issues/605): CGI validation issues; proposed fixes #602, #603, #606.
 - [Upstream #604](https://github.com/roleoroleo/yi-hack-MStar/pull/604): hosts/DNS blacklist fix; retained vendor processes and network egress require separate controls.
 - [Manual firmware upgrade](https://github.com/roleoroleo/yi-hack-MStar/wiki/Manual-firmware-upgrade) and [stock firmware build inputs](https://github.com/roleoroleo/yi-hack-MStar/blob/0.5.8/stock_firmware/README.md).
-- Closed vendor binary behavior, actual release binary equivalence, SD reliability and brick recovery are NOT VERIFIED. Recheck all upstream PR status and advisories during implementation.
+- Closed vendor binary behavior at runtime, SD reliability and brick recovery are NOT VERIFIED. FW-001 established static baseline equivalence under a reviewed difference policy; the final changed candidate requires its own applicable validation. Recheck all upstream PR status and advisories during implementation.
