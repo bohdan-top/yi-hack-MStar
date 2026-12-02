@@ -5,6 +5,90 @@ motion-triggered SD recording and optional authenticated RTSP viewing over
 TCP. The [roadmap](firmware-roadmap.md) and [FW-012](../tasks/fw-012-safe-upgrade-and-release-gates.md)
 own release readiness and the controlled hardware evaluation.
 
+## Current candidate status (2026-12-02, independent follow-up)
+
+**BLOCKED — no flash or merge approval.** The original pair was built at
+`535fb135b3cdde3ddead407d4ed10c40cf81b077`. Comparing that commit with
+`93728844e9538ea07daad14cb556d083363b3b83` showed changes only to validators,
+the ledger, runner options and documentation; none to the firmware overlay
+paths used by `local_profile_patch`. The historical hashes below describe
+that pair, not the subsequent remediation.
+
+Review findings and narrow fixes:
+
+- The fixed external firewall permits TCP 554, but restored configuration
+  and direct service start previously accepted other ports. Commits
+  `8b41d95`, `27fe9c4`, `e03a431` and `023c676` normalize the port,
+  reject direct starts with a missing, duplicated or non-554 port and align
+  the watchdog. The existing fixtures now cover these cases.
+- The focused fixtures read working-tree source while the builder applies a
+  committed Git diff. Commits `8e7889b`, `3d04ceb` and `48f354f` share
+  the overlay path list and reject dirty or ignored files in those paths
+  before the fixtures. This prevents accidental testing of bytes that are
+  not built.
+- Independent follow-up exercised the two modified shell scripts on Linux
+  using copies whose Git blob identities matched the committed files
+  (`f5f7084a9033fca4e8198b003f4c8f803a489c86` and
+  `5b298431c50cf67961d0f643acbafd647dab0a38`). With mock RTSP executables,
+  five direct-start scenarios and three boot-normalization scenarios passed;
+  both shell syntax checks passed. A separate temporary Git-repository
+  reproduction of the new source guard rejected edits to all four overlay
+  paths and an ignored file, and accepted the clean checkout. The full
+  integrated suite, watchdog runtime, ARM builds and device are **NOT RUN**
+  in this follow-up. No private inputs were accessible.
+
+### Close the Wi-Fi risk without an unnecessary dependency rewrite
+
+The retained binary reports `wpa_supplicant v0.8.x`; its firmware release
+date does not establish the patch level. VLAN and WAN denial do not protect
+the radio handshake. See the [2017 hostap advisory](https://w1.fi/security/2017-1/wpa-packet-number-reuse-with-replayed-messages.txt)
+and [AP workaround limitations](https://lists.infradead.org/pipermail/hostap/2017-October/038005.html).
+
+1. On the approved private stock image, record the exact supplicant SHA-256,
+   ELF/driver integration, and applicable key installation features. Determine
+   whether the relevant PTK/GTK/IGTK reinstallation protections were
+   backported using reviewed binary/source evidence or a controlled authorized
+   lab validation. Absence of P2P strings is not sufficient proof.
+2. If the binary is not demonstrably protected, investigate the actual AP
+   model/firmware. A patched hostapd AP with
+   `wpa_disable_eapol_key_retries=1` is a conditional workaround for
+   several handshake attacks, not blanket client protection. Use WPA2-CCMP,
+   exclude unused FT/TDLS/WNM-Sleep paths as applicable, and independently
+   verify that the specific remaining exposures are mitigated and association
+   is reliable. Record evidence or keep this gate blocked. Do not silently
+   treat an ordinary updated router as sufficient.
+3. Only if the above cannot establish effective mitigation, prepare the
+   smallest patched, ABI-compatible supplicant replacement and repeat the
+   build and Wi-Fi validation. Avoid upgrading unrelated libraries.
+
+### Required local continuation
+
+- Review the current PR head and keep a clean checkout. Run the existing
+  FW-001 Windows/WSL runner with `-LocalProfile`, the previously approved
+  private input lock and remediation digests, and the exact reviewed
+  entrypoint SHA. Keep the existing CPU/RAM/data-drive limits.
+- The current exact-difference ledger binds the old overlay and is
+  intentionally **not** pre-approved for the three modified scripts.
+  The runner can produce two new outputs but final validation is expected to
+  block at ledger mismatch. Retain the output pair and original metadata;
+  do not relax the gate or edit build provenance.
+- Review new versus old filesystem signatures from the actual images with
+  the existing `ci/fw001/artifact_validation.py` / `image_filesystem.py`.
+  Only the three reviewed scripts (`yi-hack/script/service.sh`,
+  `check_conf.sh`, `wd.sh`, under `home_y203c`) are expected to change
+  in this remediation. Investigate any extra differences; do not approve
+  them automatically. Update only reviewed candidate signatures and the
+  actual overlay SHA-256 in `ci/fw002/official-differences.json`; retain
+  original reference signatures. Commit the reviewed ledger and run the
+  existing `-ValidateOnly -LocalProfile` path against the retained pair,
+  passing the original build entrypoint SHA from metadata, both private
+  output folders and the independently verified reference directory/archive.
+  Require the full PASS, distinct observations, identical output hashes,
+  and zero unexplained differences. Record the new candidate hashes.
+- Complete the Wi-Fi disposition above, review the final diff and only then
+  mark PR #5 ready for merge. FW-012 remains separately gated; see its
+  [execution checklist](../tasks/fw-012-safe-upgrade-and-release-gates.md#execution-checklist).
+
 ## Configure the isolated network first
 
 - Put the camera on a separate camera SSID and VLAN, or an equivalent
@@ -109,7 +193,7 @@ removes the stock update hooks and uses a pipe for the viewer credentials.
   Each entry records file bytes, mode, owner and group. The FW-001 policy
   continues to govern all other paths.
 
-### Offline build and artifact verification
+### Historical offline build and artifact verification (535fb13)
 
 Two clean, isolated ARM builds of `535fb135b3cdde3ddead407d4ed10c40cf81b077`
 verified all 19 approved local inputs and downloaded zero bytes. Both
@@ -140,6 +224,6 @@ ledger and zero unexplained differences.
 | Builder image | `sha256:7c9c4bb2132f4c2347726506cde51b879fded0580d81c30c150c0d5910344ea7` |
 | Official archive SHA-256 | `ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796` |
 
-Build validation passed. Independent review of the firmware changes and
-the stock Wi-Fi supplicant disposition remain open. The camera remains
-untouched. [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5)
+Historical build validation passed for the identified pair only. The new
+candidate has not been built or accepted. The stock Wi-Fi supplicant
+disposition and final review remain open. The camera remains untouched. [PR #5](https://github.com/bohdan-top/yi-hack-MStar/pull/5)
