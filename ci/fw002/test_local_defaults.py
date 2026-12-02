@@ -141,7 +141,8 @@ cat > '{credentials}'
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         stock = (
-            "\tmount -t vfat disk /tmp/sd\n"
+            "\tcheckdisk\n\tmount -t vfat disk /tmp/sd\n"
+            "\n#\trm /etc/resolv.conf\n"
             "if [ -f /home/home_y203cm ]; then\n"
             "  update /tmp/sd/home_y203cm\nfi\n"
             "if [ -f /home/app/rsa_pub_dec ]; then\nfi\n"
@@ -152,7 +153,11 @@ cat > '{credentials}'
         self.assertNotIn("home_y203cm", result)
         self.assertNotIn("factory_test.sh", result)
         self.assertNotIn("watch_process", result)
-        self.assertIn("-o noexec,nodev,nosuid,umask=077", result)
+        self.assertIn("/home/app/script/mount_sd.sh || exit 1", result)
+        mount = (HACK / "script/mount_local_sd.sh").read_text()
+        self.assertIn("-o noexec,nodev,nosuid,umask=077", mount)
+        self.assertIn("tmpfs /tmp/sd/Factory", mount)
+        self.assertNotIn("checkdisk", result)
         with self.assertRaises(ValueError):
             module.local_stock_init(stock.replace("ifconfig wlan0 up", "unexpected"))
 

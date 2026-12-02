@@ -24,9 +24,13 @@ def local_stock_init(stock):
     if "\t./watch_process &" not in tail:
         raise ValueError("Unexpected y203c stock process startup")
     stock = hardware + hardware_end
-    stock, count = re.subn(r"(?m)^(\tmount -t vfat )", r"\1-o noexec,nodev,nosuid,umask=077 ", stock)
-    if count != 1:
+    mount_start = "\tcheckdisk\n"
+    mount_end = "\n\n#\trm /etc/resolv.conf"
+    if stock.count(mount_start) != 1 or stock.count(mount_end) != 1:
         raise ValueError("Unexpected y203c stock SD mount")
+    start = stock.index(mount_start)
+    end = stock.index(mount_end, start)
+    stock = stock[:start] + "\t/home/app/script/mount_sd.sh || exit 1" + stock[end:]
     return stock
 
 
