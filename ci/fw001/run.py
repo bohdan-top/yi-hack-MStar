@@ -237,6 +237,7 @@ def run(args, report):
         require(not module and args.approved_patch_sha256, "FW-002 requires the full remediated build")
         require(not call("git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=all",
                          "--ignored", "--", "ci/fw002"), "FW-002 tests must be pristine")
+        fw.require_pristine_local_profile(ROOT)
         subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "ci/fw002"],
                        cwd=ROOT, check=True)
     require(module in (None, "jq", "rRTSPServer") and not (module and (args.preflight_only or args.clean)),
