@@ -137,9 +137,24 @@ static void announceStream(RTSPServer* rtspServer, ServerMediaSession* sms, char
     delete[] url;
 }
 
+static bool readCredential(char (&buffer)[65])
+{
+    size_t length = 0;
+    for (int c; (c = fgetc(stdin)) != '\n';) {
+        if (length == sizeof(buffer) - 1 ||
+            !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '~' || c == '-')) {
+            return false;
+        }
+        buffer[length++] = c;
+    }
+    buffer[length] = '\0';
+    return length > 0;
+}
+
 void print_usage(char *progname)
 {
-    fprintf(stderr, "\nUsage: %s [-r RES] [-c CODEC] [-C CODEC] [-a AUDIO] [-p PORT] [-n LEVEL] [-u USER] [-w PASSWORD] [-d]\n\n", progname);
+    fprintf(stderr, "\nUsage: %s [-r RES] [-c CODEC] [-C CODEC] [-a AUDIO] [-p PORT] [-n LEVEL] --auth-stdin [-d]\n\n", progname);
     fprintf(stderr, "\t-r RES,  --resolution RES\n");
     fprintf(stderr, "\t\tset resolution: low, high or both (default high)\n");
     fprintf(stderr, "\t-c CODEC,  --codec_low CODEC\n");
@@ -154,10 +169,7 @@ void print_usage(char *progname)
     fprintf(stderr, "\t\tset TCP port (default 554)\n");
     fprintf(stderr, "\t-n LEVEL, --nr_level LEVEL\n");
     fprintf(stderr, "\t\tset noise reduction level (only pcm and xlaw)\n");
-    fprintf(stderr, "\t-u USER, --user USER\n");
-    fprintf(stderr, "\t\tset username\n");
-    fprintf(stderr, "\t-w PASSWORD, --password PASSWORD\n");
-    fprintf(stderr, "\t\tset password\n");
+    fprintf(stderr, "\t--auth-stdin: read username and password on separate lines\n");
     fprintf(stderr, "\t-d DEBUG, --debug DEBUG\n");
     fprintf(stderr, "\t\t0 none, 1 grabber, 2 rtsp library or 3 both\n");
     fprintf(stderr, "\t-h,      --help\n");
@@ -171,6 +183,7 @@ int main(int argc, char** argv)
     int back_channel;
     char user[65];
     char pwd[65];
+    bool authStdin = false;
     int c;
     char *endptr;
 
@@ -201,8 +214,7 @@ int main(int argc, char** argv)
             {"audio_back_channel", required_argument, 0, 'b'},
             {"port",  required_argument, 0, 'p'},
             {"nr_level",  required_argument, 0, 'n'},
-            {"user",  required_argument, 0, 'u'},
-            {"password",  required_argument, 0, 'w'},
+            {"auth-stdin", no_argument, 0, 'A'},
             {"debug",  required_argument, 0, 'd'},
             {"help",  no_argument, 0, 'h'},
             {0, 0, 0, 0}
@@ -210,7 +222,7 @@ int main(int argc, char** argv)
         /* getopt_long stores the option index here. */
         int option_index = 0;
 
-        c = getopt_long (argc, argv, "r:c:C:a:b:p:n:u:w:d:h",
+        c = getopt_long (argc, argv, "r:c:C:a:b:p:n:Ad:h",
                          long_options, &option_index);
 
         /* Detect the end of the options. */
@@ -306,16 +318,8 @@ int main(int argc, char** argv)
             }
             break;
 
-        case 'u':
-            if (strlen(optarg) < sizeof(user)) {
-                strcpy(user, optarg);
-            }
-            break;
-
-        case 'w':
-            if (strlen(optarg) < sizeof(pwd)) {
-                strcpy(pwd, optarg);
-            }
+        case 'A':
+            authStdin = true;
             break;
 
         case 'd':
@@ -343,8 +347,7 @@ int main(int argc, char** argv)
             break;
 
         case '?':
-            /* getopt_long already printed an error message. */
-            break;
+            return EXIT_FAILURE;
 
         default:
             print_usage(argv[0]);
@@ -426,21 +429,15 @@ int main(int argc, char** argv)
         debug = nm;
     }
 
-    str = getenv("RRTSP_USER");
-    if ((str != NULL) && (strlen(str) < sizeof(user))) {
-        strcpy(user, str);
-    }
-
-    str = getenv("RRTSP_PWD");
-    if ((str != NULL) && (strlen(str) < sizeof(pwd))) {
-        strcpy(pwd, str);
-    }
-
     str = getenv("NR_LEVEL");
     if ((str != NULL) && (sscanf (str, "%i", &nm) == 1 && nm >= 0 && nm <= 30)) {
         nr_level = nm;
     }
 
+    if (!authStdin || !readCredential(user) || !readCredential(pwd)) {
+        fprintf(stderr, "Valid RTSP authentication is required\n");
+        return EXIT_FAILURE;
+    }
     // Begin by setting up our usage environment:
     TaskScheduler* scheduler = BasicTaskScheduler::createNew();
     env = BasicUsageEnvironment::createNew(*scheduler);
@@ -451,15 +448,8 @@ int main(int argc, char** argv)
         audio = 0;
     }
 
-    UserAuthenticationDatabase* authDB = NULL;
-
-    if ((user[0] != '\0') && (pwd[0] != '\0')) {
-        // To implement client access control to the RTSP server, do the following:
-        authDB = new UserAuthenticationDatabase;
-        authDB->addUserRecord(user, pwd);
-        // Repeat the above with each <username>, <password> that you wish to allow
-        // access to the server.
-    }
+    UserAuthenticationDatabase* authDB = new UserAuthenticationDatabase;
+    authDB->addUserRecord(user, pwd);
 
     // Create the RTSP server:
     RTSPServer* rtspServer = RTSPServer::createNew(*env, port, authDB);

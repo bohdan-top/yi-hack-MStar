@@ -68,6 +68,10 @@ if [[ -f /inputs/remediation.json ]]; then
     python3 /inputs/remediation.py apply /work/source
 fi
 cd /work/source
+if [[ -f /inputs/local-profile.patch ]]; then
+    git -c safe.directory=/work/source apply --check /inputs/local-profile.patch
+    git -c safe.directory=/work/source apply /inputs/local-profile.patch
+fi
 # Stage only verified files; reject collisions and symlink destinations.
 PYTHONPATH=/inputs python3 -B - <<'PY'
 import json

@@ -1,26 +1,29 @@
 #!/bin/sh
 
+set +x
+umask 077
+
 SYSTEM_CONF_FILE="/home/yi-hack/etc/system.conf"
 CAMERA_CONF_FILE="/home/yi-hack/etc/camera.conf"
 MQTTV4_CONF_FILE="/home/yi-hack/etc/mqttv4.conf"
 
 PARMS1="
-HTTPD=yes
-TELNETD=yes
-SSHD=yes
-FTPD=yes
+HTTPD=no
+TELNETD=no
+SSHD=no
+FTPD=no
 BUSYBOX_FTPD=no
-MDNSD=yes
-DISABLE_CLOUD=no
-REC_WITHOUT_CLOUD=no
+MDNSD=no
+DISABLE_CLOUD=yes
+REC_WITHOUT_CLOUD=yes
 MQTT=no
-RTSP=yes
+RTSP=no
 RTSP_ALT=standard
 RTSP_STREAM=high
-RTSP_AUDIO=aac
+RTSP_AUDIO=no
 RTSP_AUDIO_NR_LEVEL=0
-SPEAKER_AUDIO=yes
-SNAPSHOT=yes
+SPEAKER_AUDIO=no
+SNAPSHOT=no
 SNAPSHOT_VIDEO=no
 SNAPSHOT_LOW=no
 TIMELAPSE=no
@@ -28,8 +31,8 @@ TIMELAPSE_FTP=no
 TIMELAPSE_FTP_SAME_NAME=no
 TIMELAPSE_DT=60
 TIMELAPSE_VDT=
-ONVIF=yes
-ONVIF_WSDD=yes
+ONVIF=no
+ONVIF_WSDD=no
 ONVIF_PROFILE=high
 ONVIF_WM_SNAPSHOT=yes
 ONVIF_AUDIO_BC=NONE
@@ -38,8 +41,8 @@ ONVIF_FAULT_IF_UNKNOWN=no
 ONVIF_FAULT_IF_SET=no
 ONVIF_SYNOLOGY_NVR=no
 TIME_OSD=no
-NTPD=yes
-NTP_SERVER=pool.ntp.org
+NTPD=no
+NTP_SERVER=
 PROXYCHAINSNG=no
 RTSP_PORT=554
 HTTPD_PORT=80
@@ -143,3 +146,61 @@ do
         fi
     fi
 done
+
+# FW-002: restored and legacy files must not override the local-only profile.
+# Retain the provisioned RTSP switch, credentials and supported stream options.
+FIXED_PROFILE="HTTPD=no TELNETD=no SSHD=no FTPD=no BUSYBOX_FTPD=no MDNSD=no DISABLE_CLOUD=yes REC_WITHOUT_CLOUD=yes MQTT=no RTSP_ALT=standard RTSP_PORT=554 SPEAKER_AUDIO=no SNAPSHOT=no SNAPSHOT_VIDEO=no SNAPSHOT_LOW=no TIMELAPSE=no TIMELAPSE_FTP=no TIMELAPSE_VDT= ONVIF=no ONVIF_WSDD=no ONVIF_AUDIO_BC=NONE TIME_OSD=no NTPD=no NTP_SERVER= PROXYCHAINSNG=no FTP_UPLOAD=no CRONTAB= DEBUG_LOG=no"
+PROFILE_TMP=$(mktemp "$SYSTEM_CONF_FILE.fw002.XXXXXX") || exit 1
+if ! awk -v profile="$FIXED_PROFILE" '
+    BEGIN {
+        n=split(profile, entries, " ")
+        for (i=1; i<=n; i++) {
+            p=index(entries[i], "=")
+            fixed[substr(entries[i], 1, p-1)]=1
+        }
+    }
+    { p=index($0, "="); if (!p || !(substr($0, 1, p-1) in fixed)) print }
+    END { for (i=1; i<=n; i++) print entries[i] }
+' "$SYSTEM_CONF_FILE" > "$PROFILE_TMP" || ! chmod 0600 "$PROFILE_TMP" || ! mv -f "$PROFILE_TMP" "$SYSTEM_CONF_FILE"; then
+    rm -f "$PROFILE_TMP"
+    exit 1
+fi
+chmod 0600 "$SYSTEM_CONF_FILE" "$CAMERA_CONF_FILE" "$MQTTV4_CONF_FILE" || exit 1
+
+# A trusted maintenance card can provision RTSP as data. A recording card has
+# no executable hook. Credentials are stored only in the private live config.
+PROVISION_FILE=/tmp/sd/yi-rtsp.conf
+if [ -f "$PROVISION_FILE" ] && [ ! -L "$PROVISION_FILE" ]; then
+    PROFILE_TMP=$(mktemp "$SYSTEM_CONF_FILE.fw002.XXXXXX") || exit 1
+    if [ "$(wc -c < "$PROVISION_FILE")" -le 256 ] &&
+        LC_ALL=C awk '
+            FILENAME == ARGV[1] {
+                sub(/\r$/, "")
+                key=substr($0, 1, index($0, "=")-1)
+                value=substr($0, index($0, "=")+1)
+                if (key !~ /^(USERNAME|PASSWORD|RTSP_AUDIO)$/ || key in settings) invalid=1
+                else settings[key]=value
+                next
+            }
+            !/^(RTSP|USERNAME|PASSWORD|RTSP_AUDIO)=/ { print }
+            END {
+                if (invalid || settings["RTSP_AUDIO"] !~ /^(no|aac)$/) exit 1
+                for (i=1; i<=2; i++) {
+                    key=(i == 1 ? "USERNAME" : "PASSWORD")
+                    if (settings[key] !~ /^[A-Za-z0-9._~-]+$/ || length(settings[key]) > 64) exit 1
+                    print key "=" settings[key]
+                }
+                print "RTSP_AUDIO=" settings["RTSP_AUDIO"]
+                print "RTSP=yes"
+            }
+        ' "$PROVISION_FILE" "$SYSTEM_CONF_FILE" > "$PROFILE_TMP"; then
+        if ! mv -f "$PROFILE_TMP" "$SYSTEM_CONF_FILE"; then
+            rm -f "$PROFILE_TMP"
+            exit 1
+        fi
+        rm -f "$PROVISION_FILE"
+    else
+        rm -f "$PROFILE_TMP"
+        echo "RTSP provisioning rejected" >&2
+    fi
+fi

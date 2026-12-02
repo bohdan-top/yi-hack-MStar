@@ -224,6 +224,27 @@ class ValidationTests(unittest.TestCase):
         candidate[key[0]]['copied'] = candidate[key[0]].pop(path)
         self.assertEqual(remaining(), [['data', 'mode']])
 
+    def test_local_profile_path_requires_its_exact_bytes_and_metadata(self):
+        image, path = 'home_y203c', 'yi-hack/script/mount_local_sd.sh'
+        reference = fixture_trees()
+        candidate = copy.deepcopy(reference)
+        candidate[image][path] = entry(b'local profile', 0o100700)
+        delta = dict(candidate=v.signature(candidate[image][path]), reference=None, reason='test')
+        review = dict(modes={}, contents={}, local_profile={(image, path): delta})
+
+        def remaining():
+            return [r['unexplained_fields'] for r in v.official_differences(candidate, reference, review)]
+
+        self.assertEqual(remaining(), [[]])
+        candidate[image][path]['gid'] = 1
+        self.assertEqual(remaining(), [['presence']])
+        candidate[image][path]['gid'] = 0
+        candidate[image][path]['data'] += b'changed'
+        self.assertEqual(remaining(), [['presence']])
+        candidate[image][path]['data'] = b'local profile'
+        self.assertEqual([r['unexplained_fields'] for r in v.official_differences(
+            candidate, reference, dict(modes={}, contents={}))], [['presence']])
+
     def test_official_web_gzip_requires_exact_deflate_and_safe_header(self):
         path = 'yi-hack/www/test.gz'
         ref = fixture_trees()

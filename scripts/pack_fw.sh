@@ -184,6 +184,22 @@ sed -i 's/^\trm \/etc\/resolv.conf/#\trm \/etc\/resolv.conf/g' $TMP_DIR/home/app
 sed -i 's/^\tln -s \/tmp\/resolv.conf \/etc\/resolv.conf/#\tln -s \/tmp\/resolv.conf \/etc\/resolv.conf/g' $TMP_DIR/home/app/init.sh
 echo "done!"
 
+# Remove the stock y203c automatic update and factory SD paths, and start only
+# the hardware setup here. The fixed profile starts its own vendor processes.
+if [ "$CAMERA_ID" = y203c ]; then
+    python3 "$BASE_DIR/scripts/local-stock-init.py" "$TMP_DIR/home/app/init.sh" || exit 1
+    cp "$TMP_DIR/home/yi-hack/script/mount_local_sd.sh" "$TMP_DIR/home/app/script/mount_sd.sh" || exit 1
+    # The retained cloud buffer helper references the stock OTA executable.
+    printf '#!/bin/sh\nexit 1\n' > "$TMP_DIR/home/app/upgrade_firmware" || exit 1
+    # Keep the upstream CGI updater inert even if an HTTP server is started manually.
+    cat > "$TMP_DIR/home/yi-hack/www/cgi-bin/fw_upgrade.sh" <<'FW002_CGI_DISABLED' || exit 1
+#!/bin/sh
+printf 'Status: 403 Forbidden\r\nContent-Type: text/plain\r\n\r\nUse verified SD maintenance.\n'
+exit 1
+FW002_CGI_DISABLED
+    chmod 0600 "$TMP_DIR/home/yi-hack/etc/system.conf" || exit 1
+fi
+
 # adding defaults
 echo -n ">>> Adding defaults... "
 mkdir -p $TMP_DIR/home/yi-hack/etc_defaults

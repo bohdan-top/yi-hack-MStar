@@ -1,0 +1,307 @@
+{
+  "reference_sha256": "ba0432c2c238487d0e1213f587fda20b64db0562a6fd500e2622d9506d78e796",
+  "local_profile_patch_sha256": "f4067a4f545e35567da260365192951c68a10ee11ec667c2f63eea221c77d715",
+  "files": [
+    {
+      "image": "home_y203c",
+      "path": "app/init.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "0601b6b639986e00e66c4fc0540344842f63aa0f484e3ba2aa5e6100068c802e"
+      ],
+      "reference": [
+        33216,
+        0,
+        0,
+        "258b9419b44896dd1b3fb14bf495333e1655e3f9c37de7c1088f56e0a983c9fa"
+      ],
+      "reason": "remove_stock_automatic_update_and_factory_boot_paths"
+    },
+    {
+      "image": "home_y203c",
+      "path": "app/script/mount_sd.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "39b959c055576da3c0c5a912b313117d72281d2ee91c2502818b1b8048059047"
+      ],
+      "reference": [
+        33216,
+        0,
+        0,
+        "8f8c78a1e1af9276ac8eb0c732351a9258586e036c76530cd34cc98670ab1223"
+      ],
+      "reason": "mask_factory_directory_and_mount_recording_card_noexec"
+    },
+    {
+      "image": "home_y203c",
+      "path": "app/upgrade_firmware",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "275239824e00e61b0a220e61a41791c7e9b4bd726f8b0c27077a338f8131c9dc"
+      ],
+      "reference": [
+        33216,
+        0,
+        0,
+        "bb012b6075366d318a802f1d7e565de31405dcf2d6c48e58248fc515db35837e"
+      ],
+      "reason": "disable_stock_ota_entrypoint"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/bin/cloudAPI",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "1bcd3cbac876d24fdfc8e8adf425ea9324c4451c8153abf83b7d5af3a74ec87e"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "74d0123920ef0117b36c149211693eb9301d52ff128c4c911b9db991a2606f51"
+      ],
+      "reason": "dispatch_only_to_local_cloud_api_stub"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/bin/rRTSPServer",
+      "candidate": [
+        33261,
+        0,
+        0,
+        "fc22aecaff65a0086362b7ca9665364e47ac23b86e6148afc5f317c1e7b99378"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "510b74f02114460b9fd863b30aa3ce63d5206834de10c1e3562a1fc4284b4f7c"
+      ],
+      "reason": "enforce_digest_tcp_only_and_backport_tcp_session_lifetime_fixes"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/etc/defaults.7z",
+      "candidate": [
+        33188,
+        0,
+        0,
+        "2745cae80b0709355c30b8dedbefa5c7cfe483b2209f1d0f3c9026e19beda388"
+      ],
+      "reference": [
+        33188,
+        0,
+        0,
+        "75b80c07d406fe312e21aff0b96285f27dbd919c39380318ef4657e8fc9fa6d4"
+      ],
+      "reason": "package_secure_fw002_defaults"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/etc/system.conf",
+      "candidate": [
+        33152,
+        0,
+        0,
+        "c8a9a15b2e1ef06a72f12d6b5da32bc6ac9abdc09dc07dde501f6c600b38f6ee"
+      ],
+      "reference": [
+        33188,
+        0,
+        0,
+        "52e7a1a106140c799c554fbe74e807a92c6ed961252035170f6863f0d8b47629"
+      ],
+      "reason": "ship_rtsp_disabled_and_credentials_empty"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/script/check_conf.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "f8705ad95b7fe7de1f065c0cac50c74ad55bb09f6114c82b4c6906b023a2ce12"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "e44a810142ef87c2a3237e208982cd22c2bfaab006162af7a07677e744fbac49"
+      ],
+      "reason": "confine_sensitive_temporary_configuration_and_fix_rtsp_port"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/script/ethdhcp.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "6f1a79cb2af03bd8e67234e9c55aa15c3be9ec285adc2971db5a142fe31fe192"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "988003df524393e3ca0558a004ba0037d52381a23ddf08155554ea88e6e2cd5c"
+      ],
+      "reason": "disable_wired_dhcp_in_wifi_camera_profile"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/script/mount_local_sd.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "39b959c055576da3c0c5a912b313117d72281d2ee91c2502818b1b8048059047"
+      ],
+      "reference": null,
+      "reason": "mount_sd_with_factory_hook_hidden"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/script/service.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "7ddb60dd54e2086e319a3a4a09e730b4ba4c0b698868f08452f322d8fced8cf0"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "d62b5dc0737f979c9702ad53b5329eecba464c8d34374cbe7826e9205d013d4f"
+      ],
+      "reason": "require_authenticated_standard_rtsp_on_tcp_554_and_limit_services"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/script/system.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "29eea6c93272d4cbffea553e5e69c47d51c9d9226950715639f2a0d137b390b2"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "0aad28d9e75f30b8a54400bb905b7393d3e25dc55dc767beb15531b5d1704326"
+      ],
+      "reason": "boot_fixed_local_profile_and_stop_cloud_bootstrap"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/script/system_init.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "e31e98ba59bcf520e69d10a301f1133961dd1bd6cb3751fd8eb2374aa96be270"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "0f7f23c73b3006938a19e8fa75916d485a9855a9be15490daf46588be0d64221"
+      ],
+      "reason": "install_only_offline_cloud_api_at_boot"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/script/wd.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "0fb7b85fcb53e9f365246f816863b72d7868373d6400b7caa238ebdba91cb8fe"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "f845101333534faa733c0772160b48c2bde1d58f2ebbc555084a58dd8790f1d7"
+      ],
+      "reason": "supervise_only_rtsp_on_the_fixed_tcp_port"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/script/wifidhcp.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "e6d71c94c333b457d819c7af174e5192caac7839ce501b83aa46b94ecd3d9a2a"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "6a830cde502501692af1b9b32dffce0f9f5dd5c46b03d3034c5cab82de1c7a4f"
+      ],
+      "reason": "use_trusted_camera_segment_dhcp_without_legacy_overrides"
+    },
+    {
+      "image": "home_y203c",
+      "path": "yi-hack/www/cgi-bin/fw_upgrade.sh",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "9ea17ccc9f449f31e5a2492b2ffc5d3d877d2f709240e2f01778bb93cb9a1208"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "5458ae7d2fc8449d6f48c476ba3ea8c4f260b4e479aaee06c2ca4d043a48e651"
+      ],
+      "reason": "disable_web_upgrade_download_staging_and_configuration_backup"
+    },
+    {
+      "image": "sys_y203c",
+      "path": "etc/init.d/S01udev",
+      "candidate": [
+        33216,
+        0,
+        0,
+        "b54596b4176a005c6798a21f504bb792ef2dc510000124bd69484aeda9890c4d"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "4fd5b76d1196ca818f7d88a48167e1fc50e76327923c3def78945edcc621f4f6"
+      ],
+      "reason": "fail_closed_when_home_mount_fails"
+    },
+    {
+      "image": "sys_y203c",
+      "path": "etc/init.d/rcS",
+      "candidate": [
+        33261,
+        0,
+        0,
+        "fdb20853b6aa6857144bc34fca11d7e3534f33e2d08a4107331b77bb0bf07cd2"
+      ],
+      "reference": [
+        33261,
+        0,
+        0,
+        "82485bb270a25ad9f1b48657c866ad3d2c75a21a1946d5f0569874224d46c325"
+      ],
+      "reason": "wait_for_stock_hardware_init_and_disable_core_dumps"
+    }
+  ]
+}

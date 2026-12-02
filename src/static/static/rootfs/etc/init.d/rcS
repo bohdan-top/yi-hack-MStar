@@ -12,7 +12,7 @@ echo '924 1232 1848' > /proc/sys/net/ipv4/tcp_mem
 echo '4096 87380 325120' > /proc/sys/net/ipv4/tcp_rmem
 echo '4096 16384 325120' > /proc/sys/net/ipv4/tcp_wmem
 
-ulimit -c unlimited
+ulimit -c 0
 #echo /ext/core.%e.%t > /proc/sys/kernel/core_pattern
 
 echo 1 > /sys/class/mstar/msys/dmem_realloc
@@ -42,23 +42,12 @@ for i in /etc/init.d/S??* ;do
             ;;
         *)
             # No sh extension, so fork subprocess.
-            $i start
+            "$i" start || exit 1
             ;;
     esac
 done
 
-cd /home
-if [ -f "/home/app/init.sh" ]
-then
-    cd /home/app
-    chmod 777 init.sh
-    (./init.sh &)
-    cd /home
-else
-    echo "/home/app/init.sh doesn't exist"
-fi
-
-sleep 10
+# Wait for stock hardware initialization and the recording SD mount.
+cd /home/app || exit 1
+./init.sh || exit 1
 /etc/init.d/yi-hack
-
-/bin/sh

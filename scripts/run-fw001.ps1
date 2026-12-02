@@ -18,6 +18,7 @@ param(
     [string]$PrimaryOutput,
     [string]$RepeatOutput,
     [switch]$ValidateOnly,
+    [switch]$LocalProfile,
     [switch]$Clean,
     [switch]$PreflightOnly
 )
@@ -127,6 +128,10 @@ try {
             '--reference-archive',(Convert-WslPath $OfficialReferenceArchive),'--report',(Convert-WslPath $validationReport),
             '--lock',(Convert-WslPath $LockFile),'--approved-entrypoint',$ApprovedEntrypoint,
             '--approved-lock-sha256',$ApprovedLockSha256,'--cpus',"$CpuLimit",'--memory-gib',"$MemoryGB")
+    }
+    if ($LocalProfile) {
+        if ($DiagnosticModule) { throw 'INCOMPATIBLE_LOCAL_PROFILE_FLAGS' }
+        $argsList += '--local-profile'
     }
     if ($Clean) { $argsList += '--clean' }
     if ($ApprovedPatchSha256) { $argsList += @('--approved-patch-sha256', $ApprovedPatchSha256) }
